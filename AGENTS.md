@@ -6,11 +6,18 @@ FerroGate is a single-binary, local-first AI API gateway and control plane. A Ru
 
 ---
 
+## Consistency
+
+- **No deviant parallel mechanisms.** Extend the established stack instead of forking a special-case path: all SQLite access goes through SeaORM entities (`src/entities/`) and migrations (`src/migration/`) — never raw `sqlx` queries or inline `CREATE TABLE` schema. Reuse existing DTOs and helpers (e.g. `providers/types.rs`) rather than duplicating a private parallel layer. One canonical way to do each thing.
+- Releases are tag-driven: pushing a `v*` tag triggers `release.yml`.
+
+---
+
 ## Architecture & Data Flow
 
 ### Proxy Hot Path (`crates/ferrogate/src/`)
 1. **Auth & Quota (`auth/middleware.rs`, `auth/mod.rs`, `auth/limiter.rs`):** `require_virtual_key` hashes `Bearer <key>` with SHA-256 and looks up `CachedKey` in `moka` (5s TTL; misses memoized). `/v1/models` skips budget and RPM/TPM enforcement; `/v1/chat/completions` checks `live_spend` (`DashMap<String, Arc<AtomicI64>>` in micro-USD) and GCRA `governor` RPM/TPM limiters before dispatch.
-2. **Cache & Routing (`cache.rs`, `routing.rs`):** Deterministic (`temperature == 0`, `stream == false`) requests without `Cache-Control: no-cache` or `X-FerroGate-Cache: false` check `ResponseCache` (`moka`, 60s TTL). `RoutingService::resolve_targets` queries `moka` (5s TTL) or joins `routing_rules` + active `providers`, filters open `CircuitBreakerRegistry` providers (`3` consecutive failures -> `15s` open), and orders each priority tier via weighted exponential-race shuffle.
+2. **Cache & Routing (`cache.rs`, `routing/mod.rs`):** Deterministic (`temperature == 0`, `stream == false`) requests without `Cache-Control: no-cache` or `X-FerroGate-Cache: false` check `ResponseCache` (`moka`, 60s TTL). `RoutingService::resolve_targets` queries `moka` (5s TTL) or joins `routing_rules` + active `providers`, filters open `CircuitBreakerRegistry` providers (`3` consecutive failures -> `15s` open), and orders each priority tier via weighted exponential-race shuffle.
 3. **Adapter Translation & Zero-Buffer Streaming (`providers/`, `proxy/`):** `UpstreamProvider` adapters (`openai.rs`, `anthropic.rs`, `gemini.rs`) translate requests and responses to OpenAI format over a pooled HTTP/2 `reqwest::Client`. For `stream: true`, `open_stream` (`proxy/streaming.rs`) peeks only the first upstream `StreamEvent`; retryable `429`/`5xx`/transport failures fail over before sending HTTP `200`, then `ManagedStream` pipes subsequent SSE chunks directly without buffering. `StreamTelemetry::Drop` guarantees telemetry and live-spend accounting even on client disconnect.
 4. **Decoupled Async Telemetry (`telemetry.rs`):** Request handlers never write to SQLite. They emit `TelemetryEvent` via `mpsc::Sender::try_send` (`10_000` capacity, dropping on backpressure rather than stalling traffic). A background task batches up to `100` events or flushes every `500ms` inside one SQLite transaction (`request_logs` insert + `virtual_keys.spent_usd` increment), then reconciles `live_spend`.
 5. **SPA Asset Embedding (`assets.rs`):** `FrontendAssets` embeds `../../apps/web/dist` (`#[allow_missing = true]`). `serve_spa` serves `/assets/*` as `public, max-age=31536000, immutable`, returns JSON `404` for unknown `/v1/*`, `/admin/*`, `/health`, or missing dotted files, and falls back to `index.html` (`no-cache`) for client routes.
@@ -26,7 +33,7 @@ FerroGate is a single-binary, local-first AI API gateway and control plane. A Ru
 - `crates/ferrogate/src/` — Rust gateway (`admin/`, `auth/`, `entities/`, `migration/`, `providers/`, `proxy/`, plus root state/config/cache/routing/telemetry modules).
 - `crates/ferrogate/tests/` — Integration test binaries (`admin_integration.rs`, `assets_integration.rs`, `auth_integration.rs`, `proxy_integration/`).
 - `apps/web/src/` — React SPA (`api/`, `components/{common,guardrails,keys,logs,mcp,overview,playground,prompts,routing,settings,users,webhooks}/`, `hooks/`, `pages/`, `utils/`).
-- `.github/workflows/` — CI pipeline (`ci.yml`); enforces `frontend` build before `backend` test/release build.
+- `.github/workflows/` — `ci.yml` (push to `main` + PRs): `frontend` (lint + build, uploads `web-dist`) → `backend` (fmt/clippy/test; release build only on non-PR) → `image` (GHCR push only on non-PR). `release.yml` (push of a `v*` tag): Linux/Windows/macOS release tarballs.
 
 ---
 
@@ -89,7 +96,7 @@ Workspace equivalents: `npm run build` (`tsc -b && vite build`), `npm run lint` 
 
 - **Toolchains:** Rust `stable` + `clippy` + `rustfmt` (`rust-toolchain.toml`); Node `22` (`.nvmrc`, `engines.node >= 22`) with **npm workspaces** (not pnpm/yarn/bun). `Makefile` requires a POSIX `bash` shell.
 - **Linter & Formatter:** `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, and `oxlint` (`apps/web/.oxlintrc.json`: `react`, `typescript`, `oxc`; `react/rules-of-hooks: error`, `react/only-export-components: warn`). No Prettier or ESLint.
-- **Environment & Defaults:** `HOST=0.0.0.0`, `PORT=8080`, `DATABASE_URL=sqlite://ferrogate.db?mode=rwc` (`sqlite:///data/ferrogate.db?mode=rwc` in `Dockerfile`), `RUST_LOG=ferrogate=debug,tower_http=debug,info`. Seed migration creates `key-demo-local` (`sk-fg-demo-ferrogate-local-key-01`, $50 cap, 120 RPM, 200k TPM) and inactive sample providers. `/admin/api/*` requires a session cookie from `POST /admin/api/session/login` (bootstrap owner `admin@ferrogate.local` / `ferrogate`), a matching `sec-fetch-site: same-origin` proof on state-changing requests, and a capability check per path (`admin/policy.rs`).
+- **Environment & Defaults:** `HOST=0.0.0.0`, `PORT=8080`, `DATABASE_URL=sqlite://ferrogate.db?mode=rwc` (`sqlite:///data/ferrogate.db?mode=rwc` in `Dockerfile`), `RUST_LOG=ferrogate=debug,tower_http=debug,info`. **`FERROGATE_ENCRYPTION_KEY` is required at startup** (32 bytes as 64-char hex or base64; `openssl rand -hex 32`) — it seals stored provider/webhook credentials (`crypto.rs`); the binary exits without it. Seed migration creates `key-demo-local` (`sk-fg-demo-ferrogate-local-key-01`, $50 cap, 120 RPM, 200k TPM) and inactive sample providers. `/admin/api/*` requires a session cookie from `POST /admin/api/session/login`, a matching `sec-fetch-site: same-origin` proof on state-changing requests, and a capability check per path (`admin/policy.rs`). Bootstrap owner is `admin@ferrogate.local`; its password is **random (`fg-<32 hex>`), printed once to stderr on first DB creation** (not `ferrogate`), and `must_change_password` forces rotation at first sign-in.
 
 ---
 
