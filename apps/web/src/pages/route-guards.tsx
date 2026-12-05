@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import type { Capability } from '@/api/auth';
 import { can } from '@/api/auth';
 import { useCurrentUser } from '@/api/current-user';
+import { AuditLogPage } from '@/pages/AuditLogPage';
 import { ForbiddenPage } from '@/pages/ForbiddenPage';
 import { GuardrailsPage } from '@/pages/GuardrailsPage';
 import { KeysPage } from '@/pages/KeysPage';
@@ -11,6 +12,7 @@ import { LogsPage } from '@/pages/LogsPage';
 import { McpPage } from '@/pages/McpPage';
 import { OverviewPage } from '@/pages/OverviewPage';
 import { PlaygroundPage } from '@/pages/PlaygroundPage';
+import { PricingPage } from '@/pages/PricingPage';
 import { PromptsPage } from '@/pages/PromptsPage';
 import { RoutingPage } from '@/pages/RoutingPage';
 import { ProviderDetailPage } from '@/pages/ProviderDetailPage';
@@ -84,4 +86,12 @@ export function PlaygroundRoute() {
 
 export function UsersRoute() {
   return <RequireCapability capability="manage_users" page={<UsersPage />} />;
+}
+
+export function PricingRoute() {
+  return <RequireCapability capability="manage_pricing" page={<PricingPage />} />;
+}
+
+export function AuditLogRoute() {
+  return <RequireCapability capability="read_logs" page={<AuditLogPage />} />;
 }

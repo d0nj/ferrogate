@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { Banner } from '@astryxdesign/core/Banner'
-import { Card } from '@astryxdesign/core/Card'
-import { Selector } from '@astryxdesign/core/Selector'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Heading, Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
+import { Banner } from '@/components/ui/kit'
+import { Card } from '@/components/ui/kit'
+import { Selector } from '@/components/ui/kit'
+import { HStack, VStack } from '@/components/ui/kit'
+import { Heading, Text } from '@/components/ui/kit'
+import { TextArea } from '@/components/ui/kit'
 
 import { api } from '@/api/client'
 import type { PromptRenderResponse, PromptSummaryDto, PromptVersionDto } from '@/api/types'

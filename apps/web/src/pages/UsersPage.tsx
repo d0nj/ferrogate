@@ -1,17 +1,16 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Section } from "@astryxdesign/core/Section";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { KeyIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
@@ -21,7 +20,10 @@ import { useCurrentUser } from "@/api/current-user";
 import type { UserDto } from "@/api/types";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
-import { useToast } from "@astryxdesign/core/Toast";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { ResetPasswordDialog, UserDialog } from "@/components/users/UserDialog";
@@ -147,13 +149,62 @@ export function UsersPage() {
     [],
   )
 
+  const admins = users.filter((user) => user.role === "owner" || user.role === "admin").length
+  const active = users.filter((user) => user.is_active).length
+  const neverSignedIn = users.filter((user) => !user.last_login_at).length
+
   return (
     <VStack gap={4}>
       {dialog}
       <ErrorBanner message={usersState.error?.message ?? actionError} />
-      <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Accounts</Heading>
+      <StatStrip
+        stats={[
+          { label: 'Accounts', value: String(users.length) },
+          { label: 'Active', value: String(active) },
+          { label: 'Admins', value: String(admins), detail: 'Owner and admin roles' },
+          { label: 'Never signed in', value: String(neverSignedIn) },
+        ]}
+      />
+      <SplitPage
+        rail={
+          <>
+            <RailSection eyebrow="Access" title="Roles">
+              <VStack gap={3}>
+                {[
+                  ['Owner', 'Full control, including members and billing.'],
+                  ['Admin', 'Gateway configuration, keys and integrations.'],
+                  ['Operator', 'Traffic, logs and runtime adjustments.'],
+                  ['Viewer', 'Read-only access to the control plane.'],
+                ].map(([role, description]) => (
+                  <VStack key={role} gap={0.5}>
+                    <HStack gap={2} vAlign="center">
+                      <Badge
+                        variant={roleBadgeVariant(role.toLowerCase() as Role)}
+                        label={role}
+                      />
+                    </HStack>
+                    <Text type="supporting" size="xs">
+                      {description}
+                    </Text>
+                  </VStack>
+                ))}
+              </VStack>
+            </RailSection>
+            <RailSection eyebrow="Sessions" title="Sign-in policy">
+              <Text type="supporting" size="xs">
+                Passwords are hashed server-side. A newly created account must rotate its password
+                on first sign-in.
+              </Text>
+            </RailSection>
+          </>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Organization"
+            title="Members"
+            description="Accounts that can reach this control plane. Roles are enforced per request."
+          />
           <Table
             data={users as UserRow[]}
             idKey={(user) => user.id ?? user.email}
@@ -214,8 +265,8 @@ export function UsersPage() {
               />
             }
           />
-        </VStack>
-      </Section>
+        </Section>
+      </SplitPage>
       {editDialog.isOpen ? (
         <UserDialog
           key={editDialog.user?.id ?? "new-user"}

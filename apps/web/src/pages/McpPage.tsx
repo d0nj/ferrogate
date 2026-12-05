@@ -1,24 +1,26 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Section } from "@astryxdesign/core/Section";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { HStack } from "@astryxdesign/core/HStack";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { ArrowPathIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
-import type { McpServerDto, McpToolEntryDto } from "@/api/types";
+import type { McpServerDto } from "@/api/types";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { McpServerDialog } from "@/components/mcp/McpServerDialog";
@@ -26,7 +28,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/api/queryKeys";
 
 type McpServerRow = McpServerDto & Record<string, unknown>;
-type McpToolRow = McpToolEntryDto & Record<string, unknown>;
 
 function statusVariant(server: McpServerDto): "success" | "error" | "neutral" {
   if (!server.is_active) return "neutral";
@@ -80,35 +81,6 @@ const serverColumns: TableColumn<McpServerRow>[] = [
         {server.tool_count}
       </Text>
     ),
-  },
-];
-
-const toolColumns: TableColumn<McpToolRow>[] = [
-  {
-    key: "name",
-    header: "Tool",
-    width: proportional(1, { minWidth: 160 }),
-    renderCell: (tool) => (
-      <VStack gap={0.5}>
-        <Text weight="semibold">{tool.name}</Text>
-        <Text type="supporting" size="2xs">
-          {tool.server}
-        </Text>
-      </VStack>
-    ),
-  },
-  {
-    key: "description",
-    header: "Description",
-    width: proportional(1.4, { minWidth: 200 }),
-    renderCell: (tool) =>
-      tool.description ? (
-        <Text size="sm">{tool.description}</Text>
-      ) : (
-        <Text type="supporting" size="sm">
-          No description
-        </Text>
-      ),
   },
 ];
 
@@ -199,9 +171,63 @@ export function McpPage() {
       <ErrorBanner
         message={serversState.error?.message ?? toolsState.error?.message ?? actionError}
       />
-      <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Servers</Heading>
+      <StatStrip
+        stats={[
+          { label: 'Servers', value: String(servers.length) },
+          {
+            label: 'Active',
+            value: String(servers.filter((server) => server.is_active).length),
+          },
+          { label: 'Tools discovered', value: String(tools.length) },
+          {
+            label: 'Ready',
+            value: String(servers.filter((server) => server.last_status === 'ready').length),
+          },
+        ]}
+      />
+      <SplitPage
+        rail={
+          <RailSection
+            eyebrow="Catalogue"
+            title="Tools"
+            actions={
+              <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+                {tools.length}
+              </span>
+            }
+          >
+            {tools.length === 0 ? (
+              <Text type="supporting" size="xs">
+                No tools discovered yet. Refresh a server to pull its catalogue.
+              </Text>
+            ) : (
+              <VStack gap={0}>
+                {tools.map((tool) => (
+                  <div key={`${tool.server}-${tool.name}`} className="border-b py-2.5 last:border-b-0">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate font-mono text-[11px] font-medium">{tool.name}</span>
+                      <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.08em] text-muted-foreground">
+                        {tool.server}
+                      </span>
+                    </div>
+                    {tool.description ? (
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                        {tool.description}
+                      </p>
+                    ) : null}
+                  </div>
+                ))}
+              </VStack>
+            )}
+          </RailSection>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Integrations"
+            title="Servers"
+            description="MCP servers expose tools that clients can call through this gateway. Refresh after changing a server."
+          />
           <Table
             data={servers as McpServerRow[]}
             idKey="id"
@@ -254,28 +280,8 @@ export function McpPage() {
               />
             }
           />
-        </VStack>
-      </Section>
-      <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Tools</Heading>
-          <Table
-            data={tools as McpToolRow[]}
-            idKey="name"
-            density="spacious"
-            dividers="rows"
-            textOverflow="truncate"
-            columns={toolColumns}
-            emptyState={
-              <EmptyState
-                title="No MCP tools discovered yet"
-                description="Refresh a server to pull in its tool catalogue."
-                isCompact
-              />
-            }
-          />
-        </VStack>
-      </Section>
+        </Section>
+      </SplitPage>
       {dialog.isOpen ? (
         <McpServerDialog
           key={dialog.server?.id ?? "new-mcp-server"}

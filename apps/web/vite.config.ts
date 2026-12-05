@@ -1,15 +1,11 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { unplugin as stylex } from '@stylexjs/unplugin'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
 export default defineConfig({
-  plugins: [
-    stylex.vite({ useCSSLayers: true }),
-    react(),
-  ],
+  plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 
-import { HStack } from '@astryxdesign/core/Stack';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import { Switch } from '@astryxdesign/core/Switch';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { VStack } from '@astryxdesign/core/VStack';
+import { HStack } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 const STATUS_OPTIONS = [
   { value: '', label: 'All statuses' },
@@ -30,6 +30,7 @@ interface LogFiltersBarProps {
   onChange: (filters: LogFilters) => void;
   isRedacted: boolean;
   onRedactedChange: (isRedacted: boolean) => void;
+  orientation?: 'horizontal' | 'vertical';
 }
 
 export function LogFiltersBar({
@@ -37,8 +38,46 @@ export function LogFiltersBar({
   onChange,
   isRedacted,
   onRedactedChange,
+  orientation = 'horizontal',
 }: LogFiltersBarProps) {
   const statusOptions = useMemo(() => STATUS_OPTIONS, []);
+
+  if (orientation === 'vertical') {
+    return (
+      <VStack gap={4}>
+        <TextInput
+          label="Search"
+          value={filters.search}
+          onChange={(search) => onChange({ ...filters, search })}
+          placeholder="Request ID, key or model"
+        />
+        <Selector
+          label="Status"
+          options={statusOptions}
+          value={filters.status}
+          onChange={(status) => onChange({ ...filters, status })}
+        />
+        <TextInput
+          label="Model"
+          value={filters.model}
+          onChange={(model) => onChange({ ...filters, model })}
+          placeholder="exact model"
+        />
+        <NumberInput
+          label="Page size"
+          value={filters.pageSize}
+          min={10}
+          max={200}
+          step={10}
+          isIntegerOnly
+          onChange={(pageSize) => onChange({ ...filters, pageSize: pageSize ?? 50 })}
+        />
+        <div className="border-t pt-3">
+          <Switch label="Redact prompts" value={isRedacted} onChange={onRedactedChange} />
+        </div>
+      </VStack>
+    );
+  }
 
   return (
     <VStack gap={3}>
@@ -47,7 +86,7 @@ export function LogFiltersBar({
           label="Search"
           value={filters.search}
           onChange={(search) => onChange({ ...filters, search })}
-          placeholder="Request id, key or model"
+          placeholder="Search requests or paste an ID…"
           width={288}
         />
         <Selector

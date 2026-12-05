@@ -12,23 +12,16 @@ function isMode(value: unknown): value is ThemeMode {
 }
 
 function storedMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark'
+  if (typeof window === 'undefined') return 'system'
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    return isMode(raw) ? raw : 'dark'
+    return isMode(raw) ? raw : 'system'
   } catch {
     // Private-mode or blocked storage: fall back without persisting.
-    return 'dark'
+    return 'system'
   }
 }
 
-/**
- * Colour mode with persistence.
- *
- * The console has been dark-first since it shipped, so an OS following
- * `system` default would flip existing installs to light on first load; the
- * default stays `dark` and `system` is opt-in.
- */
 export function useThemeMode() {
   const [mode, setMode] = useState<ThemeMode>(storedMode)
 

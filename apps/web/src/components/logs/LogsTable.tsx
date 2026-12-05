@@ -1,11 +1,11 @@
-import { Badge } from "@astryxdesign/core/Badge";
-import { Table } from "@astryxdesign/core/Table";
-import { TableBody } from "@astryxdesign/core/Table";
-import { TableCell } from "@astryxdesign/core/Table";
-import { TableHeader } from "@astryxdesign/core/Table";
-import { TableHeaderCell } from "@astryxdesign/core/Table";
-import { TableRow } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
+import { Badge } from '@/components/ui/kit';
+import { Table } from '@/components/ui/kit';
+import { TableBody } from '@/components/ui/kit';
+import { TableCell } from '@/components/ui/kit';
+import { TableHeader } from '@/components/ui/kit';
+import { TableHeaderCell } from '@/components/ui/kit';
+import { TableRow } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
 import { flexRender } from "@tanstack/react-table";
 import type { LegacyReactTable } from "@tanstack/react-table/legacy";
 

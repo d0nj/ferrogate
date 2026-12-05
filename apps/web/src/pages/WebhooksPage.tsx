@@ -1,24 +1,26 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Section } from "@astryxdesign/core/Section";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Banner } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PaperAirplaneIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
 import type { WebhookDto } from "@/api/types";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
-import { useToast } from "@astryxdesign/core/Toast";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { DetailRow, RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { WebhookDialog } from "@/components/webhooks/WebhookDialog";
@@ -176,6 +178,12 @@ export function WebhooksPage() {
     [],
   )
 
+  const failing = webhooks.filter(
+    (webhook) => webhook.last_error !== null || (webhook.last_status ?? 0) >= 400,
+  ).length
+  const signed = webhooks.filter((webhook) => webhook.has_secret).length
+  const events = [...new Set(webhooks.flatMap((webhook) => webhook.events))].sort()
+
   return (
     <VStack gap={4}>
       {confirmDialog}
@@ -189,9 +197,57 @@ export function WebhooksPage() {
           onDismiss={() => setTestNotice(null)}
         />
       ) : null}
-      <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Destinations</Heading>
+      <StatStrip
+        stats={[
+          { label: 'Destinations', value: String(webhooks.length) },
+          { label: 'Active', value: String(webhooks.filter((webhook) => webhook.is_active).length) },
+          { label: 'Failing', value: String(failing), detail: 'Last delivery or error' },
+          { label: 'Signed', value: String(signed), detail: 'With a shared secret' },
+        ]}
+      />
+      <SplitPage
+        rail={
+          <>
+            <RailSection eyebrow="Delivery" title="Last result">
+              <DetailRow
+                label="Delivered"
+                value={String(
+                  webhooks.filter(
+                    (webhook) =>
+                      webhook.last_status !== null &&
+                      webhook.last_status < 400 &&
+                      !webhook.last_error,
+                  ).length,
+                )}
+              />
+              <DetailRow label="Failing" value={String(failing)} />
+              <DetailRow
+                label="Never sent"
+                value={String(webhooks.filter((webhook) => webhook.last_status === null).length)}
+              />
+            </RailSection>
+            <RailSection eyebrow="Subscriptions" title="Event types">
+              {events.length === 0 ? (
+                <Text type="supporting" size="xs">
+                  No event types subscribed yet.
+                </Text>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {events.map((event) => (
+                    <Badge key={event} variant="neutral" label={event} />
+                  ))}
+                </div>
+              )}
+            </RailSection>
+          </>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Alerting"
+            title="Destinations"
+            description="Endpoints receive signed delivery attempts for the events they subscribe to."
+          />
           <Table
             data={webhooks as WebhookRow[]}
             idKey="id"
@@ -241,8 +297,8 @@ export function WebhooksPage() {
               />
             }
           />
-        </VStack>
-      </Section>
+        </Section>
+      </SplitPage>
       {dialog.isOpen ? (
         <WebhookDialog
           key={dialog.webhook?.id ?? "new-webhook"}

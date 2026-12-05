@@ -1,24 +1,35 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
-import { Button } from "@astryxdesign/core/Button";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Section } from "@astryxdesign/core/Section";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Button } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PlusIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
 import type { VirtualKeyDto } from "@/api/types";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
-import { useToast } from "@astryxdesign/core/Toast";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
+import { useToast } from '@/components/ui/kit';
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { CreateKeyDialog } from "@/components/keys/CreateKeyDialog";
 import { EditKeyDialog } from "@/components/keys/EditKeyDialog";
+import { KeyBudgetSummary } from "@/components/keys/KeyBudgetSummary";
 import { KeysTable } from "@/components/keys/KeysTable";
 import { TeamsStrip } from "@/components/keys/TeamsStrip";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/api/queryKeys";
+import { formatUsd } from "@/utils/format";
 
 function collectModels(keys: VirtualKeyDto[]): string[] {
   const models = new Set<string>();
@@ -55,9 +66,24 @@ export function KeysPage() {
   const [isCreateOpen, setCreateOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<VirtualKeyDto | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
 
   const data = keysState.data ?? null;
-  const keys = keysState.data ?? [];
+  const keys = useMemo(() => keysState.data ?? [], [keysState.data]);
+  const filteredKeys = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return keys.filter((key) => {
+      if (status === "active" && !key.is_active) return false;
+      if (status === "inactive" && key.is_active) return false;
+      if (!needle) return true;
+      return (
+        key.name.toLowerCase().includes(needle) ||
+        key.key_prefix.toLowerCase().includes(needle) ||
+        (key.team_name ?? "").toLowerCase().includes(needle)
+      );
+    });
+  }, [keys, search, status]);
 
   function invalidateKeys() {
     void queryClient.invalidateQueries({ queryKey: queryKeys.keys });
@@ -114,19 +140,73 @@ export function KeysPage() {
     });
   }
 
+  const totalSpend = keys.reduce((total, key) => total + key.spent_usd, 0)
+  const budgeted = keys.filter((key) => key.budget_usd !== null && key.budget_usd > 0)
+
   return (
     <VStack gap={4}>
       {dialog}
       <ErrorBanner message={keysState.error?.message ?? actionError} />
-      <TeamsStrip />
-      <Section padding={0}>
-        <KeysTable
-          keys={keys}
-          onToggleActive={toggleActive}
-          onEdit={setEditingKey}
-          onRevoke={revoke}
-        />
-      </Section>
+      <StatStrip
+        stats={[
+          { label: 'Keys', value: String(keys.length) },
+          { label: 'Active', value: String(keys.filter((key) => key.is_active).length) },
+          { label: 'Lifetime spend', value: formatUsd(totalSpend) },
+          {
+            label: 'Budgeted',
+            value: `${budgeted.length}/${keys.length}`,
+            detail: 'Keys with a configured cap',
+          },
+        ]}
+      />
+      <SplitPage
+        rail={
+          <>
+            <RailSection eyebrow="Budget" title="Spend ledger">
+              <KeyBudgetSummary keys={keys} />
+            </RailSection>
+            <RailSection eyebrow="Allocation" title="Teams">
+              <TeamsStrip />
+            </RailSection>
+          </>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Credentials"
+            title="Virtual keys"
+            description="Each key enforces its own budget, rate limits and model allowlist at the proxy."
+          />
+          <HStack gap={3} vAlign="end" wrap="wrap" className="border-b p-3">
+            <TextInput
+              label="Search"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search keys"
+              width={288}
+            />
+            <SegmentedControl
+              label="Key status"
+              size="sm"
+              value={status}
+              onChange={(next) => setStatus(next as typeof status)}
+            >
+              <SegmentedControlItem value="all" label="All" />
+              <SegmentedControlItem value="active" label="Active" />
+              <SegmentedControlItem value="inactive" label="Inactive" />
+            </SegmentedControl>
+            <span className="ml-auto self-center font-mono text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+              {filteredKeys.length} shown
+            </span>
+          </HStack>
+          <KeysTable
+            keys={filteredKeys}
+            onToggleActive={toggleActive}
+            onEdit={setEditingKey}
+            onRevoke={revoke}
+          />
+        </Section>
+      </SplitPage>
       <CreateKeyDialog
         isOpen={isCreateOpen}
         onOpenChange={setCreateOpen}

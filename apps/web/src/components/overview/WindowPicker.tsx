@@ -1,4 +1,4 @@
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { SegmentedControl, SegmentedControlItem } from '@/components/ui/kit'
 
 import type { OverviewWindow } from '@/api/types'
 

@@ -1,17 +1,17 @@
 import { useState } from 'react';
 
-import type { ISODateString } from '@astryxdesign/core/Calendar';
-import { Button } from '@astryxdesign/core/Button';
-import { DateInput } from '@astryxdesign/core/DateInput';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Grid } from '@astryxdesign/core/Grid';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { MultiSelector } from '@astryxdesign/core/MultiSelector';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Switch } from '@astryxdesign/core/Switch';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { VStack } from '@astryxdesign/core/VStack';
+import type { ISODateString } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { DateInput } from '@/components/ui/kit';
+import { Dialog, DialogHeader } from '@/components/ui/kit';
+import { Grid } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Layout, LayoutContent, LayoutFooter } from '@/components/ui/kit';
+import { MultiSelector } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 import { api } from '@/api/client';
 import type { UpdateKeyInput, VirtualKeyDto } from '@/api/types';

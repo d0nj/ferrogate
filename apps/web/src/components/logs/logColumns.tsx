@@ -1,7 +1,7 @@
-import { Badge } from '@astryxdesign/core/Badge';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Badge } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import type { LegacyColumnDef } from '@tanstack/react-table/legacy';
 
 import type { RequestLogDto } from '@/api/types';

@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Button } from "@astryxdesign/core/Button";
+import { Button } from '@/components/ui/kit';
 import {
   ChatComposer,
   ChatComposerInput,
-  ChatLayout,
   ChatMessage,
   ChatMessageBubble,
   ChatMessageList,
-} from "@astryxdesign/core/Chat";
-import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
-import { Icon } from "@astryxdesign/core/Icon";
-import { HStack, Stack, VStack } from "@astryxdesign/core/Stack";
-import { Text } from "@astryxdesign/core/Text";
-import { Cog6ToothIcon } from "@heroicons/react/24/outline";
+} from '@/components/ui/kit';
+import { DropdownMenu } from '@/components/ui/kit';
+import { HStack, VStack } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
 
 import { api, streamChatCompletion } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -29,10 +25,6 @@ import {
   PromptTemplatePicker,
   type TemplatePickerValue,
 } from "@/components/playground/PromptTemplatePicker";
-import { useMediaQuery } from "@astryxdesign/core/hooks";
-
-// The Astryx `md` breakpoint, the same one AppShell uses for MobileNav.
-const NARROW_QUERY = "(max-width: 767px)";
 
 interface Turn {
   role: "user" | "assistant";
@@ -69,10 +61,8 @@ export function PlaygroundPage() {
   const [stats, setStats] = useState<StreamStats | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isMintingKey, setIsMintingKey] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
-  const isNarrow = useMediaQuery(NARROW_QUERY);
 
   const routesQuery = useQuery({
     queryKey: queryKeys.routes,
@@ -108,14 +98,27 @@ export function PlaygroundPage() {
     routesQuery.error?.message ?? providersQuery.error?.message ?? null;
   const statusMessage = error ?? modelsError;
 
-  // An alias that disappeared must not stay selected. Derived, not stored: a
-  // reset effect would re-render the whole chat on every route refetch.
+  const directModelIds = useMemo(
+    () =>
+      directModels.flatMap((group) =>
+        group.models.map((model) => `${group.provider}/${model}`),
+      ),
+    [directModels],
+  );
+  const selectableModels = useMemo(
+    () => [...new Set([...models, ...directModelIds])],
+    [models, directModelIds],
+  );
+
+  // An alias or direct model that disappeared must not stay selected. Derived,
+  // not stored: a reset effect would re-render the whole chat on every refetch.
   const activeModel =
-    settings.model && models.includes(settings.model)
+    settings.model && selectableModels.includes(settings.model)
       ? settings.model
       : models.includes("default")
         ? "default"
-        : models[0] || "";
+        : selectableModels[0] || "";
+  const hasModels = selectableModels.length > 0;
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -231,123 +234,110 @@ export function PlaygroundPage() {
 
   return (
     <>
-      <ChatLayout
-        emptyState={
-          <VStack gap={2} vAlign="center" hAlign="center">
-            <Text type="large" as="h2">
-              Test routing before you ship
-            </Text>
-            <Text color="secondary">
-              Send a prompt through the real proxy and watch tokens, cost and
-              latency in the settings panel.
-            </Text>
-          </VStack>
-        }
-        composer={
-          <HStack width="100%" hAlign="center">
-            <Stack width="100%" maxWidth={768}>
-              <ChatComposer
-            value={draft}
-            onChange={setDraft}
-            onSubmit={(value) => void send(value)}
-            onStop={stop}
-            isStopShown={isStreaming}
-            placeholder={
-              activeModel ? `Message ${activeModel}` : "Type a message"
-            }
-            input={
-              <ChatComposerInput
-                value={draft}
-                onChange={setDraft}
-                label="Message input"
-                maxRows={10}
-                placeholder={
-                  activeModel ? `Message ${activeModel}` : "Type a message"
-                }
-                style={{ minHeight: 76 }}
-              />
-            }
-            footerActions={
-              // Model picker and settings sit together: both are composer-level
-              // decisions, and the picker chooses the model in place.
-              <HStack gap={2} vAlign="center">
-              <DropdownMenu
-                button={{
-                  label: isModelsLoading
-                    ? "Loading models"
-                    : activeModel || "Select model",
-                  variant: "secondary",
-                  size: "sm",
-                }}
-                menuWidth={280}
-                items={[
-                  {
-                    type: "section",
-                    id: "aliases",
-                    title: "Routing aliases",
-                    items: models.map((alias) => ({
-                      label: alias,
-                      onClick: () => updateSettings({ model: alias }),
-                    })),
-                  },
-                  ...directModels.map((group) => ({
-                    type: "section" as const,
-                    id: group.provider,
-                    title: group.provider,
-                    items: group.models
-                      .filter((model) => !models.includes(model))
-                      .map((model) => ({
-                        label: model,
-                        onClick: () =>
-                          updateSettings({ model: `${group.provider}/${model}` }),
+      <div className="grid min-h-[calc(100dvh-13rem)] grid-cols-1 overflow-hidden border bg-card lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section className="flex min-h-[520px] min-w-0 flex-col">
+          <div className="flex-1 overflow-y-auto p-6">
+            {turns.length > 0 ? (
+              <ChatMessageList isStreaming={isStreaming}>
+                {turns.map((turn, index) => (
+                  <ChatMessage key={index} sender={turn.role}>
+                    <ChatMessageBubble>{turn.content || " "}</ChatMessageBubble>
+                  </ChatMessage>
+                ))}
+              </ChatMessageList>
+            ) : (
+              <div className="flex h-full items-center justify-center">
+                <VStack gap={3} hAlign="start" className="max-w-md">
+                  <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Prompt console
+                  </span>
+                  <Text as="h2" className="font-display text-[30px] leading-[1.1] font-semibold">
+                    Test routing before you ship.
+                  </Text>
+                  <Text color="secondary">
+                    Send a prompt through the real proxy. Tokens, cost and latency update in the
+                    run panel on the right.
+                  </Text>
+                  <div className="mt-2 h-px w-12 bg-primary" />
+                </VStack>
+              </div>
+            )}
+          </div>
+          <div className="border-t p-4">
+            <ChatComposer
+              value={draft}
+              onChange={setDraft}
+              onSubmit={(value) => void send(value)}
+              onStop={stop}
+              isStopShown={isStreaming}
+              placeholder={activeModel ? `Message ${activeModel}` : 'Type a message'}
+              input={
+                <ChatComposerInput
+                  value={draft}
+                  onChange={setDraft}
+                  label="Message input"
+                  maxRows={10}
+                  placeholder={activeModel ? `Message ${activeModel}` : 'Type a message'}
+                  style={{ minHeight: 72 }}
+                />
+              }
+              footerActions={
+                <HStack gap={2} vAlign="center">
+                  <DropdownMenu
+                    button={{
+                      label: isModelsLoading
+                        ? 'Loading models'
+                        : hasModels
+                          ? activeModel || 'Select model'
+                          : 'No models configured',
+                      variant: 'secondary',
+                      size: 'sm',
+                      isDisabled: !hasModels,
+                    }}
+                    menuWidth={360}
+                    items={[
+                      {
+                        type: 'section',
+                        id: 'aliases',
+                        title: 'Routing aliases',
+                        items: models.map((alias) => ({
+                          label: alias,
+                          onClick: () => updateSettings({ model: alias }),
+                        })),
+                      },
+                      ...directModels.map((group) => ({
+                        type: 'section' as const,
+                        id: group.provider,
+                        title: group.provider,
+                        items: group.models
+                          .filter((model) => !models.includes(`${group.provider}/${model}`))
+                          .map((model) => ({
+                            label: model,
+                            onClick: () => updateSettings({ model: `${group.provider}/${model}` }),
+                          })),
                       })),
-                  })),
-                ]}
-              />
-              <Button
-                label="Settings"
-                variant="ghost"
-                size="sm"
-                isIconOnly
-                icon={<Icon icon={Cog6ToothIcon} size="sm" />}
-                onClick={() => setIsSettingsOpen(true)}
-              />
-              </HStack>
-            }
-            status={statusMessage ? { type: "error", message: statusMessage } : undefined}
-          />
-              </Stack>
-            </HStack>
-        }
-      >
-        {turns.length > 0 ? (
-          <ChatMessageList isStreaming={isStreaming}>
-            {turns.map((turn, index) => (
-              <ChatMessage key={index} sender={turn.role}>
-                <ChatMessageBubble>{turn.content || " "}</ChatMessageBubble>
-              </ChatMessage>
-            ))}
-          </ChatMessageList>
-        ) : null}
-      </ChatLayout>
-
-      <Drawer
-        isOpen={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-        label="Playground settings"
-        side="end"
-        width={isNarrow ? "100%" : 400}
-      >
-        <DrawerHeader
-          title="Settings"
-          subtitle={activeModel || undefined}
-          onOpenChange={setIsSettingsOpen}
-        />
-        <VStack gap={5} paddingInline={4} paddingBlock={3}>
-          {settingsPanel}
-          <PromptTemplatePicker value={templates} onChange={setTemplates} />
-        </VStack>
-      </Drawer>
+                    ]}
+                  />
+                </HStack>
+              }
+              status={statusMessage ? { type: 'error', message: statusMessage } : undefined}
+            />
+          </div>
+        </section>
+        <aside className="flex flex-col border-t lg:border-t-0 lg:border-l">
+          <div className="border-b p-4">
+            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted-foreground">
+              Run parameters
+            </span>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4">
+            <VStack gap={5}>
+              {settingsPanel}
+              <PromptTemplatePicker value={templates} onChange={setTemplates} />
+            </VStack>
+          </div>
+        </aside>
+      </div>
     </>
   );
 }

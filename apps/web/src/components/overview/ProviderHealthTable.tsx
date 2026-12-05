@@ -1,14 +1,15 @@
 import { useMemo } from "react";
 
-import { Section } from "@astryxdesign/core/Section";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { StatusDot } from "@astryxdesign/core/StatusDot";
-import { Table, pixel, proportional } from "@astryxdesign/core/Table";
-import type { TableColumn, TablePlugin } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
+import { Section } from '@/components/ui/kit';
+import { HStack, VStack } from '@/components/ui/kit';
+import { StatusDot } from '@/components/ui/kit';
+import { Table, pixel, proportional } from '@/components/ui/kit';
+import type { TableColumn, TablePlugin } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
 
 import type { ProviderHealth } from "@/api/types";
-import { formatNumber } from "@/utils/format";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { formatMs, formatNumber } from "@/utils/format";
 
 interface HealthRow extends Record<string, unknown> {
   id: string;
@@ -20,6 +21,10 @@ interface HealthRow extends Record<string, unknown> {
   total_requests: number;
   total_failures: number;
   last_error: string | null;
+  latency_p50_ms: number | null;
+  latency_p95_ms: number | null;
+  latency_p99_ms: number | null;
+  latency_samples: number;
 }
 
 const CIRCUIT_STATUS: Record<
@@ -42,10 +47,67 @@ function toRow(provider: ProviderHealth): HealthRow {
     total_requests: provider.total_requests,
     total_failures: provider.total_failures,
     last_error: provider.last_error,
+    latency_p50_ms: provider.latency_p50_ms,
+    latency_p95_ms: provider.latency_p95_ms,
+    latency_p99_ms: provider.latency_p99_ms,
+    latency_samples: provider.latency_samples,
   };
 }
 
-const COLUMNS: TableColumn<HealthRow>[] = [
+function latencyColumns(maxP99: number): TableColumn<HealthRow>[] {
+  return [
+    {
+      key: "latency_p95",
+      header: "P95",
+      align: "end",
+      width: pixel(96),
+      renderCell: (row) => (
+        <Text size="sm" hasTabularNumbers>
+          {row.latency_p95_ms === null ? "—" : formatMs(row.latency_p95_ms)}
+        </Text>
+      ),
+    },
+    {
+      key: "latency_p99",
+      header: "P99",
+      width: proportional(1.1, { minWidth: 150 }),
+      renderCell: (row) => {
+        const p99 = row.latency_p99_ms
+        if (p99 === null) {
+          return (
+            <Text type="supporting" size="sm" color="disabled">
+              No samples
+            </Text>
+          )
+        }
+        const share = maxP99 > 0 ? Math.min(p99 / maxP99, 1) : 0
+        return (
+          <VStack gap={1} align="end">
+            <HStack gap={2} vAlign="center">
+              <Text size="sm" hasTabularNumbers weight="medium">
+                {formatMs(p99)}
+              </Text>
+              <Text type="supporting" size="2xs">
+                {formatNumber(row.latency_samples)} samples
+              </Text>
+            </HStack>
+            <div className="h-0.5 w-full max-w-[180px] bg-primary/15">
+              <div
+                className="h-full bg-primary"
+                style={{ width: `${share * 100}%` }}
+                role="img"
+                aria-label={`P99 ${formatMs(p99)} of ${formatMs(maxP99)} worst`}
+              />
+            </div>
+          </VStack>
+        )
+      },
+    },
+  ]
+}
+
+function columns(maxP99: number): TableColumn<HealthRow>[] {
+  return [
   {
     key: "name",
     header: "Provider",
@@ -119,6 +181,7 @@ const COLUMNS: TableColumn<HealthRow>[] = [
       </Text>
     ),
   },
+  ...latencyColumns(maxP99),
   {
     key: "last_error",
     header: "Last error",
@@ -135,6 +198,8 @@ const COLUMNS: TableColumn<HealthRow>[] = [
       ),
   },
 ];
+
+}
 
 export function ProviderHealthTable({
   providers,
@@ -155,11 +220,21 @@ export function ProviderHealthTable({
     [],
   );
 
+  const maxP99 = useMemo(
+    () => providers.reduce((highest, provider) => Math.max(highest, provider.latency_p99_ms ?? 0), 0),
+    [providers],
+  );
+
   return (
-    <Section padding={0} dividers={["bottom"]}>
+    <Section padding={0}>
+      <PanelHeader
+        eyebrow="Routing"
+        title="Provider health"
+        description="Circuit state, request volume and tail latency per upstream. Bars scale to the slowest P99 in this window."
+      />
       <Table
         data={providers.map(toRow)}
-        columns={COLUMNS}
+        columns={columns(maxP99)}
         idKey="id"
         density="spacious"
         dividers="rows"

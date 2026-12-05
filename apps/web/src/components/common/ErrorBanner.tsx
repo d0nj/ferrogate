@@ -1,4 +1,4 @@
-import { Banner } from '@astryxdesign/core/Banner';
+import { Banner } from '@/components/ui/kit';
 
 interface ErrorBannerProps {
   message: string | null;

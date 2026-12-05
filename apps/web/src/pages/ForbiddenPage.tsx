@@ -1,9 +1,9 @@
-import { Button } from '@astryxdesign/core/Button';
-import { Heading } from '@astryxdesign/core/Heading';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Section } from '@astryxdesign/core/Section';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Button } from '@/components/ui/kit';
+import { Heading } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { useNavigate } from '@tanstack/react-router';
 
 import { can } from '@/api/auth';

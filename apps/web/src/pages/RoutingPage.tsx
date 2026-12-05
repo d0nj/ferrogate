@@ -1,12 +1,12 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Section } from "@astryxdesign/core/Section";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { Tab, TabList } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PlusIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
@@ -14,7 +14,10 @@ import { RoutingPolicyPanel } from "@/components/routing/RoutingPolicyPanel";
 import type { ProviderDto, Route } from "@/api/types";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
-import { useToast } from "@astryxdesign/core/Toast";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { DetailRow, RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { ProviderDialog } from "@/components/routing/ProviderDialog";
 import { ProvidersTable } from "@/components/routing/ProvidersPanel";
@@ -124,15 +127,37 @@ export function RoutingPage() {
     [tab],
   )
 
+  const policy = policyState.data
+  const activeProviders = providers.filter((provider) => provider.is_active).length
+  const models = new Set(providers.flatMap((provider) => provider.models)).size
+  const strategyDescriptions: Record<string, string> = {
+    weighted: "Weighted random: a higher weight tends to come first.",
+    latency: "Lowest smoothed latency first; unmeasured providers are probed first.",
+    cost: "Cheapest known unit cost first; unpriced models sort last.",
+    priority: "Declared order, ignoring weight and latency.",
+  }
+
   return (
     <VStack gap={4}>
       {dialog}
+      <StatStrip
+        stats={[
+          { label: 'Providers', value: String(providers.length) },
+          { label: 'Active', value: String(activeProviders) },
+          { label: 'Models exposed', value: String(models) },
+          { label: 'Aliases', value: String(routes.length) },
+        ]}
+      />
       <TabList
         value={tab}
         onChange={(value) => setTab(value as RoutingTab)}
         hasDivider
       >
-        <Tab value="providers" label="Providers" />
+        <Tab
+          value="providers"
+          label="Providers"
+          endContent={<Badge variant="neutral" label={`${providers.length}`} />}
+        />
         <Tab
           value="routes"
           label="Alias Routing"
@@ -150,10 +175,72 @@ export function RoutingPage() {
       />
 
       {tab === "policy" ? (
-        <RoutingPolicyPanel />
+        <SplitPage
+          rail={
+            <>
+              <RailSection eyebrow="Selection" title="Tier strategies">
+                <VStack gap={3}>
+                  {Object.entries(strategyDescriptions).map(([name, description]) => (
+                    <VStack key={name} gap={0.5}>
+                      <span className="font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
+                        {name}
+                      </span>
+                      <span className="text-[11px] leading-relaxed text-muted-foreground">
+                        {description}
+                      </span>
+                    </VStack>
+                  ))}
+                </VStack>
+              </RailSection>
+              <RailSection eyebrow="Runtime" title="Current defaults">
+                <DetailRow label="Strategy" value={policy?.strategy ?? '—'} />
+                <DetailRow label="Max attempts" value={String(policy?.max_attempts ?? '—')} />
+                <DetailRow label="Cooldown" value={policy ? `${policy.cooldown_seconds}s` : '—'} />
+                <DetailRow label="Cache TTL" value={policy ? `${policy.cache_ttl_seconds}s` : '—'} />
+              </RailSection>
+            </>
+          }
+        >
+          <RoutingPolicyPanel />
+        </SplitPage>
       ) : tab === "providers" ? (
-        <VStack gap={4}>
+        <SplitPage
+          rail={
+            <>
+              <RailSection eyebrow="Policy" title="Resolution">
+                <DetailRow label="Strategy" value={policy?.strategy ?? '—'} />
+                <DetailRow
+                  label="Max attempts"
+                  value={String(policy?.max_attempts ?? '—')}
+                />
+                <DetailRow
+                  label="Failure threshold"
+                  value={String(policy?.failure_threshold ?? '—')}
+                />
+                <DetailRow
+                  label="Circuit cooldown"
+                  value={policy ? `${policy.cooldown_seconds}s` : '—'}
+                />
+                <DetailRow
+                  label="Route cache"
+                  value={policy ? `${policy.cache_ttl_seconds}s` : '—'}
+                />
+              </RailSection>
+              <RailSection eyebrow="Explain" title="How a request routes">
+                <Text type="supporting" size="xs">
+                  An alias resolves to weighted targets, ordered by the active strategy. Open
+                  circuits are skipped and retried after the cooldown.
+                </Text>
+              </RailSection>
+            </>
+          }
+        >
           <Section padding={0}>
+            <PanelHeader
+              eyebrow="Upstreams"
+              title="Providers"
+              description="Credentials, dialects, models and timeouts for every upstream the gateway can call."
+            />
             <ProvidersTable
               providers={providers}
               onEdit={(provider) =>
@@ -162,14 +249,24 @@ export function RoutingPage() {
               onDelete={deleteProvider}
             />
           </Section>
-        </VStack>
+        </SplitPage>
       ) : (
-        <VStack gap={4}>
-          <Text type="supporting" size="sm">
-            Each alias lists its targets in attempt order; fallbacks are tried
-            when every target fails.
-          </Text>
+        <SplitPage
+          rail={
+            <RailSection eyebrow="Order" title="Attempt chain">
+              <Text type="supporting" size="xs">
+                Each alias lists its targets in attempt order. Fallbacks are tried when every
+                target in the tier fails, and the response reports the full trace.
+              </Text>
+            </RailSection>
+          }
+        >
           <Section padding={0}>
+            <PanelHeader
+              eyebrow="Aliases"
+              title="Routing rules"
+              description="Map a client-facing model name to weighted upstream targets."
+            />
             <RouteEditor
               routes={routes}
               onAdd={() => setRouteDialog({ isOpen: true, route: null })}
@@ -177,7 +274,7 @@ export function RoutingPage() {
               onDelete={deleteRoute}
             />
           </Section>
-        </VStack>
+        </SplitPage>
       )}
 
       {providerDialog.isOpen ? (

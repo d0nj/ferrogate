@@ -5,7 +5,13 @@ export interface OverviewKpis {
   rpm: number;
   total_spend_usd: number;
   ttft_p50_ms: number | null;
+  ttft_p90_ms: number | null;
   ttft_p95_ms: number | null;
+  ttft_p99_ms: number | null;
+  latency_p50_ms: number | null;
+  latency_p90_ms: number | null;
+  latency_p95_ms: number | null;
+  latency_p99_ms: number | null;
   error_rate_pct: number;
   fallback_rate_pct: number;
   cache_hit_rate_pct: number;
@@ -38,6 +44,14 @@ export interface ProviderHealth {
   total_requests: number;
   total_failures: number;
   last_error: string | null;
+  latency_samples: number;
+  latency_p50_ms: number | null;
+  latency_p90_ms: number | null;
+  latency_p95_ms: number | null;
+  latency_p99_ms: number | null;
+  ttft_p50_ms: number | null;
+  ttft_p95_ms: number | null;
+  ttft_p99_ms: number | null;
 }
 
 export interface OverviewResponse {
@@ -72,8 +86,8 @@ export interface CreateProviderInput {
   provider_type: ProviderKind;
   api_dialect?: ApiDialect;
   base_url: string;
-  api_key: string;
-  models: string[];
+  api_key?: string;
+  models?: string[];
   is_active?: boolean;
   timeout_ms?: number;
 }
@@ -256,6 +270,28 @@ export interface PricingDto {
   input_cost_per_1m: number;
   output_cost_per_1m: number;
   updated_at: string;
+}
+
+export interface AuditEntryDto {
+  id: string;
+  created_at: string;
+  actor_id: string | null;
+  actor_label: string;
+  action: string;
+  target: string | null;
+  outcome: string;
+  detail: string | null;
+}
+
+export interface AuditQuery {
+  actor?: string;
+  action?: string;
+  outcome?: string;
+}
+
+export interface AuditResponse {
+  entries: AuditEntryDto[];
+  total: number;
 }
 
 export interface SettingsDto {

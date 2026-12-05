@@ -1,16 +1,16 @@
 import { useState } from 'react';
 
-import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Grid } from '@astryxdesign/core/Grid';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import { Switch } from '@astryxdesign/core/Switch';
-import { TextArea } from '@astryxdesign/core/TextArea';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Button } from '@/components/ui/kit';
+import { Dialog, DialogHeader } from '@/components/ui/kit';
+import { Grid } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Layout, LayoutContent, LayoutFooter } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { TextArea } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 import { api } from '@/api/client';
 import type {

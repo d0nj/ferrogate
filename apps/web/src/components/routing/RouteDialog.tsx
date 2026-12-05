@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
 
-import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { HStack, VStack } from '@astryxdesign/core/Stack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { MultiSelector } from '@astryxdesign/core/MultiSelector';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import type { SelectorOptionData } from '@astryxdesign/core/Selector';
-import { Text } from '@astryxdesign/core/Text';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { Typeahead } from '@astryxdesign/core/Typeahead';
-import type { SearchableItem } from '@astryxdesign/core/Typeahead';
+import { Button } from '@/components/ui/kit';
+import { Dialog, DialogHeader } from '@/components/ui/kit';
+import { HStack, VStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { Layout, LayoutContent, LayoutFooter } from '@/components/ui/kit';
+import { MultiSelector } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import type { SelectorOptionData } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { Typeahead } from '@/components/ui/kit';
+import type { SearchableItem } from '@/components/ui/kit';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 import { api } from '@/api/client';
@@ -209,7 +209,7 @@ function TargetRow({
           value={target.weight}
           min={1}
           isIntegerOnly
-          onChange={(weight) => onChange(index, { weight })}
+          onChange={(weight) => onChange(index, { weight: weight ?? 1 })}
           width={WEIGHT_COLUMN}
         />
       ) : null}

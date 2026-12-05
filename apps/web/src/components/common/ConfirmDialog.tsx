@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { AlertDialog } from '@/components/ui/kit'
 
 /** What a destructive action needs to ask before it runs. */
 export interface ConfirmRequest {

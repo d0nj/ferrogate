@@ -1,2 +1,174 @@
-@import "@astryxdesign/core/reset.css";
-@import "@astryxdesign/core/astryx.css";
+@import 'tailwindcss';
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  --font-display: 'Source Serif 4', ui-serif, Georgia, 'Times New Roman', serif;
+  --font-mono: 'OpenMono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 2px;
+  --radius-xl: 2px;
+  --radius-2xl: 3px;
+  --radius-3xl: 3px;
+  --radius-4xl: 4px;
+}
+
+:root {
+  --radius: 0.125rem;
+
+  --background: #f4f1e8;
+  --foreground: #1c1a16;
+  --card: #fbf9f3;
+  --card-foreground: #1c1a16;
+  --popover: #fbf9f3;
+  --popover-foreground: #1c1a16;
+  --primary: #b4431f;
+  --primary-foreground: #fff8ee;
+  --secondary: #eae4d7;
+  --secondary-foreground: #1c1a16;
+  --muted: #eae4d7;
+  --muted-foreground: #6a6458;
+  --accent: #f0e3d4;
+  --accent-foreground: #1c1a16;
+  --destructive: #a32b25;
+  --destructive-foreground: #fff8ee;
+  --border: #d8d2c4;
+  --input: #c9c2b2;
+  --ring: #b4431f;
+
+  --sidebar: #efebe1;
+  --sidebar-foreground: #1c1a16;
+  --sidebar-accent: #e5ded0;
+  --sidebar-accent-foreground: #1c1a16;
+  --sidebar-border: #d8d2c4;
+  --sidebar-ring: #b4431f;
+  --sidebar-primary: #b4431f;
+  --sidebar-primary-foreground: #fff8ee;
+
+  --status-ok: #2f6b4f;
+  --status-warn: #a66a12;
+  --status-err: #a32b25;
+
+  --chart-1: #b4431f;
+  --chart-2: #a66a12;
+  --chart-3: #5e6b3a;
+  --chart-4: #4c5b66;
+  --chart-5: #6e3f4b;
+  --chart-6: #2f6b62;
+  --chart-7: #7a5230;
+  --chart-8: #8a8275;
+}
+
+.dark {
+  --background: #12110e;
+  --foreground: #ede8dc;
+  --card: #1a1814;
+  --card-foreground: #ede8dc;
+  --popover: #1a1814;
+  --popover-foreground: #ede8dc;
+  --primary: #e07a4f;
+  --primary-foreground: #20100a;
+  --secondary: #24211b;
+  --secondary-foreground: #ede8dc;
+  --muted: #24211b;
+  --muted-foreground: #aaa294;
+  --accent: #2a251d;
+  --accent-foreground: #ede8dc;
+  --destructive: #e06a5f;
+  --destructive-foreground: #20100a;
+  --border: #332f27;
+  --input: #403a30;
+  --ring: #e07a4f;
+
+  --sidebar: #15130f;
+  --sidebar-foreground: #ede8dc;
+  --sidebar-accent: #211e18;
+  --sidebar-accent-foreground: #ede8dc;
+  --sidebar-border: #332f27;
+  --sidebar-ring: #e07a4f;
+  --sidebar-primary: #e07a4f;
+  --sidebar-primary-foreground: #20100a;
+
+  --status-ok: #7fbf9a;
+  --status-warn: #e0b15a;
+  --status-err: #e06a5f;
+
+  --chart-1: #e07a4f;
+  --chart-2: #d6a34e;
+  --chart-3: #9aa86a;
+  --chart-4: #8fa3b3;
+  --chart-5: #c08495;
+  --chart-6: #6fb3a7;
+  --chart-7: #b98a5e;
+  --chart-8: #a39b8d;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono,
+  input[type='number'] {
+    font-family: var(--font-mono);
+    font-feature-settings: 'calt' 0;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 24%, transparent);
+  }
+}

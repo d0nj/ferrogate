@@ -1,8 +1,9 @@
 import { useContext } from 'react'
 
-import { Heading } from '@astryxdesign/core/Heading'
-import { Text } from '@astryxdesign/core/Text'
-import { HStack, StackItem } from '@astryxdesign/core/Stack'
+import { Heading } from '@/components/ui/kit'
+import { HStack, StackItem, VStack } from '@/components/ui/kit'
+import { Text } from '@/components/ui/kit'
+import { Token } from '@/components/ui/kit'
 
 import { PageActionContext } from '@/components/common/page-action-context'
 
@@ -16,14 +17,25 @@ export function ControlPlaneHeader({ page }: { page: NavEntry | undefined }) {
   if (!page) return null
 
   return (
-    <HStack gap={3} vAlign="center" wrap="wrap">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b pb-5">
       <StackItem size="fill">
-        <HStack gap={2} vAlign="end">
-          <Heading level={1}>{page.label}</Heading>
-          {detail ? <Text color="secondary">{detail}</Text> : null}
-        </HStack>
+        <VStack gap={2}>
+          <HStack gap={3} vAlign="center" wrap="wrap">
+            <Heading level={1}>{page.label}</Heading>
+            <Token label={page.scope ?? 'Local gateway'} size="sm" />
+          </HStack>
+          {detail ? (
+            <Text color="secondary" size="sm">
+              {detail}
+            </Text>
+          ) : null}
+        </VStack>
       </StackItem>
-      {actions ? <HStack gap={2} vAlign="center">{actions}</HStack> : null}
-    </HStack>
+      {actions ? (
+        <HStack gap={2} vAlign="center">
+          {actions}
+        </HStack>
+      ) : null}
+    </div>
   )
 }

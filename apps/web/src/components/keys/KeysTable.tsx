@@ -1,19 +1,18 @@
-import { Badge } from '@astryxdesign/core/Badge';
-import { Code } from '@astryxdesign/core/Code';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
-import { Switch } from '@astryxdesign/core/Switch';
-import { pixel, proportional, Table } from '@astryxdesign/core/Table';
-import type { TableColumn } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Badge } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { ProgressBar } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 import type { VirtualKeyDto } from '@/api/types';
-import { formatNumber, formatTime, formatUsd } from '@/utils/format';
+import { formatNumber, formatUsd } from '@/utils/format';
 
 type KeyRow = VirtualKeyDto & Record<string, unknown>;
 
@@ -27,13 +26,16 @@ interface KeysTableProps {
 const columns: TableColumn<KeyRow>[] = [
   {
     key: 'name',
-    header: 'Name',
-    width: proportional(1.2, { minWidth: 160 }),
+    header: 'Key',
+    width: proportional(1.4, { minWidth: 190 }),
     renderCell: (item) => (
       <VStack gap={0.5}>
         <Text weight="semibold">{item.name}</Text>
-        <Text type="supporting" size="2xs">
-          {item.last_used_at ? `Used ${formatTime(item.last_used_at)}` : 'Never used'}
+        <Text type="supporting" size="2xs" maxLines={1}>
+          {item.key_prefix} ·{' '}
+          {item.allowed_models.length === 0
+            ? 'all models'
+            : `${item.allowed_models.length} ${item.allowed_models.length === 1 ? 'model' : 'models'}`}
         </Text>
       </VStack>
     ),
@@ -41,26 +43,14 @@ const columns: TableColumn<KeyRow>[] = [
   {
     key: 'budget_usd',
     header: 'Spend · Budget',
-    width: proportional(1.1, { minWidth: 190 }),
+    width: proportional(1.2, { minWidth: 180 }),
     renderCell: (item) => <SpendCell item={item} />,
   },
   {
-    key: 'key_prefix',
-    header: 'Key',
-    width: proportional(1, { minWidth: 150 }),
-    renderCell: (item) => <Code color="secondary">{item.key_prefix}</Code>,
-  },
-  {
     key: 'rpm_limit',
-    header: 'RPM · TPM',
-    width: proportional(0.9, { minWidth: 120 }),
+    header: 'Limits',
+    width: proportional(0.8, { minWidth: 110 }),
     renderCell: (item) => <LimitsCell item={item} />,
-  },
-  {
-    key: 'allowed_models',
-    header: 'Allowed models',
-    width: proportional(1, { minWidth: 150 }),
-    renderCell: (item) => <ModelsCell item={item} />,
   },
 ];
 
@@ -104,27 +94,6 @@ function LimitsCell({ item }: { item: VirtualKeyDto }) {
         {item.tpm_limit ? `${formatNumber(item.tpm_limit)} TPM` : 'TPM ∞'}
       </Text>
     </VStack>
-  );
-}
-
-function ModelsCell({ item }: { item: VirtualKeyDto }) {
-  if (item.allowed_models.length === 0) {
-    return (
-      <Text size="sm" color="secondary">
-        All models
-      </Text>
-    );
-  }
-
-  return (
-    <HStack gap={1} wrap="wrap">
-      {item.allowed_models.slice(0, 2).map((model) => (
-        <Badge key={model} variant="blue" label={model} />
-      ))}
-      {item.allowed_models.length > 2 ? (
-        <Badge variant="neutral" label={`+${item.allowed_models.length - 2}`} />
-      ) : null}
-    </HStack>
   );
 }
 

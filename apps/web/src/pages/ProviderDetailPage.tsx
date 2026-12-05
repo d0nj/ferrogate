@@ -2,43 +2,34 @@ import { useState } from "react";
 
 import { useParams, useRouter } from "@tanstack/react-router";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Breadcrumbs, BreadcrumbItem } from "@astryxdesign/core/Breadcrumbs";
-import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Section } from "@astryxdesign/core/Section";
-import { StackItem } from "@astryxdesign/core/Stack";
-import { Spinner } from "@astryxdesign/core/Spinner";
-import { Card } from "@astryxdesign/core/Card";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Item } from "@astryxdesign/core/Item";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Breadcrumbs, BreadcrumbItem } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { Heading } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { StackItem } from '@/components/ui/kit';
+import { Spinner } from '@/components/ui/kit';
+import { Card } from '@/components/ui/kit';
+import { Grid } from '@/components/ui/kit';
+import { Item } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 import { api } from "@/api/client";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { DetailRow, RailSection, SplitPage } from "@/components/common/PageLayout";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { ProviderKeysSection } from "@/components/routing/ProviderKeysSection";
 import { ProviderDialog } from "@/components/routing/ProviderDialog";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TrashIcon } from "@heroicons/react/24/outline";
 import { queryKeys } from "@/api/queryKeys";
-import { useToast } from "@astryxdesign/core/Toast";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <VStack gap={0.5}>
-      <Text type="supporting" size="2xs">
-        {label}
-      </Text>
-      {children}
-    </VStack>
-  );
-}
+import { useToast } from '@/components/ui/kit';
 
 /**
  * Four grid rows (44px cells + 8px gaps) so the cap lands on a row boundary
@@ -202,121 +193,128 @@ export function ProviderDetailPage() {
         </HStack>
       </HStack>
       <ErrorBanner message={actionError} />
-      <Section>
-        <VStack gap={3}>
-          <Text weight="semibold">Endpoint</Text>
-          <HStack gap={6} wrap="wrap">
-          <Field label="Base URL">
-            <Text size="sm">{provider.base_url}</Text>
-          </Field>
-          <Field label="API key">
-            <Text size="sm">{provider.api_key_masked || "—"}</Text>
-          </Field>
-          <Field label="Timeout">
-            <Text size="sm" hasTabularNumbers>
-              {provider.timeout_ms} ms
-            </Text>
-          </Field>
-          </HStack>
-        </VStack>
-      </Section>
-      <Section>
-        <VStack gap={3}>
-          <Text weight="semibold">Provider keys</Text>
-          <ProviderKeysSection provider={provider} />
-        </VStack>
-      </Section>
-      <Section>
-        <VStack gap={3}>
-          <HStack gap={2} vAlign="center" wrap="wrap">
-            <Text weight="semibold">Models</Text>
-            <Badge variant="neutral" label={`${provider.models.length}`} />
-            <Button
-              label="Sync from provider"
-              variant="secondary"
-              size="sm"
-              onClick={syncModels}
-              isLoading={isSyncing}
+      <SplitPage
+        rail={
+          <RailSection eyebrow="Endpoint" title="Connection">
+            <DetailRow label="Base URL" value={provider.base_url} mono />
+            <DetailRow label="API key" value={provider.api_key_masked || "—"} mono />
+            <DetailRow label="Dialect" value={provider.api_dialect} />
+            <DetailRow
+              label="Timeout"
+              value={`${Math.round(provider.timeout_ms / 100) / 10}s`}
+              mono
             />
-          </HStack>
-          <Text type="supporting" size="sm">
-            Syncing replaces this list with what the provider reports, so retired
-            models disappear.
-          </Text>
-          {provider.models.length === 0 ? (
-            <EmptyState title="No models yet. Sync from the provider or add one below." />
-          ) : (
-            <VStack gap={2}>
-              {provider.models.length > 8 ? (
-                <HStack gap={2} vAlign="end">
-                  <StackItem size="fill">
-                    <TextInput
-                      label="Filter models"
-                      value={modelFilter}
-                      onChange={setModelFilter}
-                      placeholder={`Search ${provider.models.length} models`}
-                      hasClear
-                    />
-                  </StackItem>
-                  {needle ? (
-                    <Text type="supporting" size="sm" hasTabularNumbers>
-                      {visibleModels.length} of {provider.models.length}
-                    </Text>
-                  ) : null}
-                </HStack>
-              ) : null}
-              {visibleModels.length === 0 ? (
-                <Text type="supporting" size="sm">
-                  No model matches “{modelFilter}”.
-                </Text>
+            <DetailRow label="Pool keys" value={String(provider.pool_key_count)} />
+            <DetailRow label="Provider ID" value={provider.id} mono />
+          </RailSection>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Catalogue"
+            title="Models"
+            description="Models this provider accepts. Syncing replaces the list with what the provider reports."
+            actions={
+              <HStack gap={2} vAlign="center">
+                <Badge variant="neutral" label={`${provider.models.length}`} />
+                <Button
+                  label="Sync from provider"
+                  variant="secondary"
+                  size="sm"
+                  onClick={syncModels}
+                  isLoading={isSyncing}
+                />
+              </HStack>
+            }
+          />
+          <div className="p-4">
+            <VStack gap={3}>
+              {provider.models.length === 0 ? (
+                <EmptyState title="No models yet. Sync from the provider or add one below." />
               ) : (
-                <VStack
-                  width="100%"
-                  height={MODEL_LIST_MAX_HEIGHT}
-                  isScrollable
-                >
-                  <Grid columns={{ minWidth: 260, max: 3 }} gap={2}>
-                    {visibleModels.map((model) => (
-                      <Card key={model} padding={1} variant="muted">
-                        <Item
-                          label={model}
-                          labelLines={1}
-                          density="compact"
-                          endContent={
-                            <Button
-                              label={`Remove ${model}`}
-                              variant="ghost"
-                              size="sm"
-                              isIconOnly
-                              icon={<Icon icon={TrashIcon} size="sm" />}
-                              onClick={() => void removeModel(model)}
-                            />
-                          }
+                <VStack gap={2}>
+                  {provider.models.length > 8 ? (
+                    <HStack gap={2} vAlign="end">
+                      <StackItem size="fill">
+                        <TextInput
+                          label="Filter models"
+                          value={modelFilter}
+                          onChange={setModelFilter}
+                          placeholder={`Search ${provider.models.length} models`}
+                          hasClear
                         />
-                      </Card>
-                    ))}
-                  </Grid>
+                      </StackItem>
+                      {needle ? (
+                        <Text type="supporting" size="sm" hasTabularNumbers>
+                          {visibleModels.length} of {provider.models.length}
+                        </Text>
+                      ) : null}
+                    </HStack>
+                  ) : null}
+                  {visibleModels.length === 0 ? (
+                    <Text type="supporting" size="sm">
+                      No model matches “{modelFilter}”.
+                    </Text>
+                  ) : (
+                    <VStack
+                      width="100%"
+                      height={MODEL_LIST_MAX_HEIGHT}
+                      isScrollable
+                    >
+                      <Grid columns={{ minWidth: 260, max: 3 }} gap={2}>
+                        {visibleModels.map((model) => (
+                          <Card key={model} padding={1} variant="muted">
+                            <Item
+                              label={model}
+                              labelLines={1}
+                              density="compact"
+                              endContent={
+                                <Button
+                                  label={`Remove ${model}`}
+                                  variant="ghost"
+                                  size="sm"
+                                  isIconOnly
+                                  icon={<Icon icon={TrashIcon} size="sm" />}
+                                  onClick={() => void removeModel(model)}
+                                />
+                              }
+                            />
+                          </Card>
+                        ))}
+                      </Grid>
+                    </VStack>
+                  )}
                 </VStack>
               )}
+              <HStack gap={2} vAlign="end">
+                <TextInput
+                  label="Add a model"
+                  value={newModel}
+                  onChange={setNewModel}
+                  placeholder="gpt-4o"
+                />
+                <Button
+                  label="Add"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void addModel()}
+                  isDisabled={newModel.trim() === ""}
+                />
+              </HStack>
             </VStack>
-          )}
-          <HStack gap={2} vAlign="end">
-            <TextInput
-              label="Add a model"
-              value={newModel}
-              onChange={setNewModel}
-              placeholder="gpt-4o"
-            />
-            <Button
-              label="Add"
-              variant="primary"
-              size="sm"
-              onClick={() => void addModel()}
-              isDisabled={newModel.trim() === ""}
-            />
-          </HStack>
-        </VStack>
-      </Section>
+          </div>
+        </Section>
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Credentials"
+            title="Key pool"
+            description="Rotated automatically when a credential fails. Models restrict what this key can serve."
+          />
+          <div className="p-4">
+            <ProviderKeysSection provider={provider} />
+          </div>
+        </Section>
+      </SplitPage>
       <ProviderDialog
         isOpen={isEditing}
         onOpenChange={setIsEditing}

@@ -3,11 +3,13 @@ import { createRootRoute, createRoute, createRouter } from '@tanstack/react-rout
 import App from '@/App'
 import { LoginPage } from '@/pages/LoginPage'
 import {
+  AuditLogRoute,
   GuardrailsRoute,
   KeysRoute,
   LogsRoute,
   McpServersRoute,
   OverviewRoute,
+  PricingRoute,
   ProviderDetailRoute,
   PlaygroundRoute,
   PromptsRoute,
@@ -41,6 +43,8 @@ const routes = [
     component: PlaygroundRoute,
   }),
   createRoute({ getParentRoute: () => rootRoute, path: '/users', component: UsersRoute }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/pricing', component: PricingRoute }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/audit', component: AuditLogRoute }),
 ]
 
 export const router = createRouter({

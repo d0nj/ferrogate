@@ -1,12 +1,12 @@
-import { Badge } from '@astryxdesign/core/Badge'
-import { Button } from '@astryxdesign/core/Button'
-import { Section } from '@astryxdesign/core/Section'
-import { NumberInput } from '@astryxdesign/core/NumberInput'
-import { Slider } from '@astryxdesign/core/Slider'
-import { HStack, StackItem, VStack } from '@astryxdesign/core/Stack'
-import { Heading, Text } from '@astryxdesign/core/Text'
-import { TextArea } from '@astryxdesign/core/TextArea'
-import { TextInput } from '@astryxdesign/core/TextInput'
+import { Badge } from '@/components/ui/kit'
+import { Button } from '@/components/ui/kit'
+import { Section } from '@/components/ui/kit'
+import { NumberInput } from '@/components/ui/kit'
+import { Slider } from '@/components/ui/kit'
+import { HStack, StackItem, VStack } from '@/components/ui/kit'
+import { Heading, Text } from '@/components/ui/kit'
+import { TextArea } from '@/components/ui/kit'
+import { TextInput } from '@/components/ui/kit'
 
 import type { StreamStats } from '@/api/types'
 import { formatMs } from '@/utils/format'
@@ -112,7 +112,7 @@ export function PlaygroundControls({
           <NumberInput
             label="Max tokens"
             value={settings.maxTokens}
-            onChange={(value) => onChange({ maxTokens: value })}
+            onChange={(value) => onChange({ maxTokens: value ?? 0 })}
             min={1}
             max={32_768}
             step={256}

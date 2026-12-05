@@ -1,4 +1,6 @@
 import type {
+  AuditQuery,
+  AuditResponse,
   CacheStatsDto,
   ChatMessagePayload,
   CreateKeyInput,
@@ -274,6 +276,14 @@ export const api = {
 
   listPricing: async (): Promise<PricingDto[]> =>
     (await request<{ pricing: PricingDto[] }>('/admin/api/pricing')).pricing,
+
+  listAudit: (query: AuditQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.actor?.trim()) params.set('actor', query.actor.trim());
+    if (query.action?.trim()) params.set('action', query.action.trim());
+    if (query.outcome?.trim()) params.set('outcome', query.outcome.trim());
+    return request<AuditResponse>(`/admin/api/audit?${params.toString()}`);
+  },
 
   getSettings: () => request<SettingsDto>('/admin/api/settings'),
 

@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 
-import { Badge } from '@astryxdesign/core/Badge';
-import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { Section } from '@astryxdesign/core/Section';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { pixel, proportional, Table } from '@astryxdesign/core/Table';
-import type { TableColumn } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Badge } from '@/components/ui/kit';
+import { Banner } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 import { api } from '@/api/client';
@@ -18,7 +17,7 @@ import { queryKeys } from '@/api/queryKeys';
 import type { ProviderDto, ProviderKeyDto, ProviderTestResult } from '@/api/types';
 import { ErrorBanner } from '@/components/common/ErrorBanner';
 import { useConfirmDialog } from '@/hooks/useConfirmDialog';
-import { useToast } from '@astryxdesign/core/Toast';
+import { useToast } from '@/components/ui/kit';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatTime } from '@/utils/format';
 import { ProviderKeyDialog } from './ProviderKeyDialog';
@@ -62,6 +61,11 @@ const keyColumns: TableColumn<KeyRow>[] = [
         <Text type="supporting" size="2xs">
           {key.has_api_key ? key.api_key_masked : 'No key stored'}
         </Text>
+        {key.last_error ? (
+          <Text size="2xs" color="accent" maxLines={1}>
+            {key.last_error}
+          </Text>
+        ) : null}
       </VStack>
     ),
   },
@@ -69,7 +73,7 @@ const keyColumns: TableColumn<KeyRow>[] = [
     key: 'weight',
     header: 'Weight',
     align: 'end',
-    width: pixel(80),
+    width: pixel(64),
     renderCell: (key) => (
       <Text size="sm" hasTabularNumbers>
         {key.weight}
@@ -79,7 +83,7 @@ const keyColumns: TableColumn<KeyRow>[] = [
   {
     key: 'models',
     header: 'Models',
-    width: proportional(1.2, { minWidth: 140 }),
+    width: proportional(1.2, { minWidth: 120 }),
     renderCell: (key) =>
       key.models.length > 0 ? (
         <HStack gap={1} wrap="wrap">
@@ -97,41 +101,15 @@ const keyColumns: TableColumn<KeyRow>[] = [
       ),
   },
   {
-    key: 'rpm_limit',
-    header: 'RPM',
-    align: 'end',
-    width: pixel(90),
-    renderCell: (key) => (
-      <Text size="sm" hasTabularNumbers>
-        {key.rpm_limit ?? '—'}
-      </Text>
-    ),
-  },
-  {
     key: 'in_cooldown',
     header: 'Status',
-    width: pixel(130),
+    width: pixel(100),
     renderCell: (key) => <CooldownCell item={key} />,
-  },
-  {
-    key: 'last_error',
-    header: 'Last error',
-    width: proportional(1, { minWidth: 140 }),
-    renderCell: (key) =>
-      key.last_error ? (
-        <Text size="sm" color="secondary">
-          {key.last_error}
-        </Text>
-      ) : (
-        <Text type="supporting" size="sm">
-          —
-        </Text>
-      ),
   },
   {
     key: 'is_active',
     header: 'Active',
-    width: pixel(80),
+    width: pixel(60),
     renderCell: (key) => (
       <Badge variant={key.is_active ? 'success' : 'neutral'} label={key.is_active ? 'On' : 'Off'} />
     ),
@@ -201,9 +179,8 @@ export function ProviderKeysSection({ provider }: ProviderKeysSectionProps) {
   }
 
   return (
-    <Section variant="transparent" dividers={['start']} paddingInlineStart={4}>
+    <VStack gap={3}>
       {confirmDialog}
-      <VStack gap={3}>
       <HStack gap={2} hAlign="between" vAlign="center" wrap="wrap">
         <Text type="supporting" size="sm">
           {keys.length === 1 ? '1 credential' : `${keys.length} credentials`} · pool for{' '}
@@ -253,7 +230,7 @@ export function ProviderKeysSection({ provider }: ProviderKeysSectionProps) {
           {
             key: 'actions',
             header: '',
-            width: pixel(120),
+            width: pixel(88),
             align: 'end',
             renderCell: (key) => (
               <HStack gap={2} justify="end">
@@ -301,6 +278,5 @@ export function ProviderKeysSection({ provider }: ProviderKeysSectionProps) {
         />
       ) : null}
     </VStack>
-    </Section>
   );
 }

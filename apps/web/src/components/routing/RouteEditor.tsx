@@ -1,12 +1,12 @@
-import { Badge } from '@astryxdesign/core/Badge';
-import { Button } from '@astryxdesign/core/Button';
-import { EmptyState } from '@astryxdesign/core/EmptyState';
-import { HStack } from '@astryxdesign/core/Stack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { IconButton } from '@astryxdesign/core/IconButton';
-import { pixel, proportional, Table } from '@astryxdesign/core/Table';
-import type { TableColumn } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
 import { PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 
 import type { Route, RouteTarget } from '@/api/types';

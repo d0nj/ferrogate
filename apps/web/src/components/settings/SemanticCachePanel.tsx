@@ -1,20 +1,18 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Selector } from "@astryxdesign/core/Selector";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import { Heading, Text } from "@astryxdesign/core/Text";
-import { Section } from "@astryxdesign/core/Section";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Button } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { ArrowPathIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { DetailRow } from "@/components/common/PageLayout";
 import type { ProviderDto } from "@/api/types";
 import { formatNumber } from "@/utils/format";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -135,37 +133,28 @@ export function SemanticCachePanel() {
   const isEnabled = stats?.qdrant_configured ?? false;
 
   return (
-    <Section padding={4}>
-      <VStack gap={3}>
-        <HStack hAlign="between" vAlign="center" gap={4} wrap="wrap">
-          <VStack gap={0.5}>
-            <Heading level={3}>Semantic cache</Heading>
-            <Text type="supporting" size="sm">
-              Embedding similarity matches served without an upstream call.
-              {clearedAt ? ` Cleared at ${clearedAt}.` : ""}
-            </Text>
-          </VStack>
-          <HStack gap={2} vAlign="center">
-            <Button
-              label="Refresh"
-              variant="ghost"
-              size="sm"
-              icon={<Icon icon={ArrowPathIcon} />}
-              onClick={() => void statsState.refetch()}
-              isLoading={isLoading}
-            />
-            <Button
-              label="Clear semantic cache"
-              variant="secondary"
-              size="sm"
-              icon={<Icon icon={TrashIcon} />}
-              onClick={clearSemantic}
-              isDisabled={!isEnabled}
-              isLoading={isClearing}
-            />
-          </HStack>
-        </HStack>
-        <ErrorBanner message={error ?? actionError} />
+    <VStack gap={3}>
+      <HStack hAlign="end" gap={2}>
+        <Button
+          label="Refresh"
+          variant="ghost"
+          size="sm"
+          icon={<Icon icon={ArrowPathIcon} />}
+          onClick={() => void statsState.refetch()}
+          isLoading={isLoading}
+        />
+        <Button
+          label="Clear semantic cache"
+          variant="secondary"
+          size="sm"
+          icon={<Icon icon={TrashIcon} />}
+          onClick={clearSemantic}
+          isDisabled={!isEnabled}
+          isLoading={isClearing}
+        />
+      </HStack>
+      <ErrorBanner message={error ?? actionError} />
+      <div className="grid gap-4 md:grid-cols-2">
         <VStack gap={2}>
           <HStack gap={2} vAlign="end">
             <NumberInput
@@ -178,7 +167,7 @@ export function SemanticCachePanel() {
               isDisabled={isLoading || isSaving || !isEnabled}
             />
             <Button
-              label="Save threshold"
+              label="Save"
               variant="primary"
               size="sm"
               onClick={saveThreshold}
@@ -186,7 +175,7 @@ export function SemanticCachePanel() {
               isDisabled={threshold === null || !isEnabled}
             />
           </HStack>
-          <Text type="supporting" size="sm">
+          <Text type="supporting" size="xs">
             Minimum cosine similarity for a semantic hit.
           </Text>
         </VStack>
@@ -201,59 +190,37 @@ export function SemanticCachePanel() {
             placeholder={isSavingModel ? "Saving…" : "Select an embedding model"}
             isDisabled={isLoading || isSavingModel || !isEnabled}
           />
-          <Text type="supporting" size="sm">
-            Routed through this gateway like any other embeddings call. A model
-            is required: the built-in fallback has been removed.
+          <Text type="supporting" size="xs">
+            Routed through this gateway like any other embeddings call.
           </Text>
         </VStack>
-        <Table
-          data={[
-            {
-              metric: "Cached entries",
-              value: stats ? formatNumber(stats.entries) : "—",
-            },
-            {
-              metric: "Semantic hits",
-              value: stats ? formatNumber(stats.hits) : "—",
-            },
-            {
-              metric: "Backend",
-              value: !stats
-                ? "—"
-                : stats.qdrant_configured
-                  ? stats.backend
-                  : "sqlite (Qdrant disabled: QDRANT_URL is not set)",
-            },
-          ]}
-          density="spacious"
-          dividers="rows"
-          columns={[
-            {
-              key: "metric",
-              header: "Metric",
-              width: proportional(1, { minWidth: 140 }),
-              renderCell: (row) => (
-                <Text weight="semibold">{String(row.metric)}</Text>
-              ),
-            },
-            {
-              key: "value",
-              header: "Value",
-              align: "end",
-              width: pixel(160),
-              renderCell: (row) =>
-                row.metric === "Backend" && row.value !== "—" ? (
-                  <Badge variant="neutral" label={String(row.value)} />
-                ) : (
-                  <Text size="sm" hasTabularNumbers>
-                    {String(row.value)}
-                  </Text>
-                ),
-            },
-          ]}
-          emptyState={null}
+      </div>
+      <div>
+        <DetailRow
+          label="Cached entries"
+          value={stats ? formatNumber(stats.entries) : "—"}
+          mono
         />
-      </VStack>
-    </Section>
+        <DetailRow
+          label="Semantic hits"
+          value={stats ? formatNumber(stats.hits) : "—"}
+          mono
+        />
+        <DetailRow
+          label="Backend"
+          value={
+            !stats
+              ? "—"
+              : stats.qdrant_configured
+                ? stats.backend
+                : "sqlite (Qdrant disabled)"
+          }
+        />
+      </div>
+      <Text type="supporting" size="xs">
+        Embedding similarity matches are served without an upstream call.
+        {clearedAt ? ` Last cleared at ${clearedAt}.` : ""}
+      </Text>
+    </VStack>
   );
 }

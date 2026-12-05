@@ -1,22 +1,21 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Section } from "@astryxdesign/core/Section";
-import { Code } from "@astryxdesign/core/Code";
-import { CodeBlock } from "@astryxdesign/core/CodeBlock";
-import { Divider } from "@astryxdesign/core/Divider";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Drawer, DrawerHeader } from "@astryxdesign/core/Drawer";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { Code } from '@/components/ui/kit';
+import { CodeBlock } from '@/components/ui/kit';
+import { Divider } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { Drawer, DrawerHeader } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { TextArea } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { EyeIcon, PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
@@ -26,8 +25,11 @@ import type {
   PromptVersionDto,
 } from "@/api/types";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { DetailRow, RailSection, SplitPage } from "@/components/common/PageLayout";
+import { StatStrip } from "@/components/common/StatStrip";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
-import { useToast } from "@astryxdesign/core/Toast";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { formatPromptVariables } from "@/components/prompts/constants";
@@ -411,13 +413,51 @@ export function PromptsPage() {
     [],
   )
 
+  const totalVersions = prompts.reduce((total, prompt) => total + prompt.versions, 0)
+  const active = prompts.filter((prompt) => prompt.is_active).length
+  const withVariables = prompts.filter((prompt) => prompt.variables.length > 0).length
+
   return (
     <VStack gap={4}>
       {confirmDialog}
       <ErrorBanner message={error ?? actionError} />
-      <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Templates</Heading>
+      <StatStrip
+        stats={[
+          { label: 'Templates', value: String(prompts.length) },
+          { label: 'Active', value: String(active) },
+          { label: 'Versions', value: String(totalVersions), detail: 'Across all templates' },
+          { label: 'With variables', value: String(withVariables) },
+        ]}
+      />
+      <SplitPage
+        rail={
+          <>
+            <RailSection eyebrow="Lifecycle" title="Versioning">
+              <div>
+                <DetailRow label="01 · Create" value="Template + variables" />
+                <DetailRow label="02 · Activate" value="Pin a version" />
+                <DetailRow label="03 · Render" value="Resolve at request time" />
+              </div>
+              <Text type="supporting" size="xs" className="mt-3 block">
+                Only the active version is served. Older versions stay available for inspection
+                and rollback.
+              </Text>
+            </RailSection>
+            <RailSection eyebrow="Contract" title="Variables">
+              <Text type="supporting" size="xs">
+                Variables declared by a template must be supplied when it renders. Missing values
+                fail the request rather than sending an incomplete prompt upstream.
+              </Text>
+            </RailSection>
+          </>
+        }
+      >
+        <Section padding={0}>
+          <PanelHeader
+            eyebrow="Library"
+            title="Prompt templates"
+            description="Reusable system and user prompts with explicit variables and pinned versions."
+          />
           <Table
             data={prompts as PromptRow[]}
             idKey="slug"
@@ -469,8 +509,8 @@ export function PromptsPage() {
               />
             }
           />
-        </VStack>
-      </Section>
+        </Section>
+      </SplitPage>
       <PromptDrawer
         slug={selectedSlug}
         onOpenChange={(isOpen) => {

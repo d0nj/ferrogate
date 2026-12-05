@@ -23,8 +23,9 @@ FerroGate is a single-binary, local-first AI API gateway and control plane. A Ru
 5. **SPA Asset Embedding (`assets.rs`):** `FrontendAssets` embeds `../../apps/web/dist` (`#[allow_missing = true]`). `serve_spa` serves `/assets/*` as `public, max-age=31536000, immutable`, returns JSON `404` for unknown `/v1/*`, `/admin/*`, `/health`, or missing dotted files, and falls back to `index.html` (`no-cache`) for client routes.
 
 ### Control Plane UI (`apps/web/src/`)
-- Code-based `@tanstack/react-router` routes (`/`, `/login`, `/keys`, `/routing`, `/routing/$providerId`, `/guardrails`, `/webhooks`, `/logs`, `/settings`, `/prompts`, `/mcp-servers`, `/playground`, `/users`) render inside `Theme` (`mode="dark"`) -> `LayerProvider` -> `AppShell` + collapsible `SideNav` (`App.tsx`).
+- Code-based `@tanstack/react-router` routes (`/`, `/login`, `/keys`, `/routing`, `/routing/$providerId`, `/guardrails`, `/webhooks`, `/logs`, `/settings`, `/prompts`, `/mcp-servers`, `/playground`, `/users`, `/pricing`, `/audit`) render inside the `AppShell` and collapsible `SideNav` (`App.tsx`), with light/dark/system theming from `useThemeMode`.
 - Data fetching uses TanStack Query (`api/client.ts` + `api/queryKeys.ts`) against `/admin/api/*`; the Playground uses the same API client to stream `/v1/chat/completions`, with `AbortController` cancellation and live TTFT/tok-s calculation.
+- Control-plane MCP: `POST /admin/mcp` (`admin/control_mcp.rs`) speaks MCP JSON-RPC 2.0 for agents. It authenticates with a control-plane session token (`Authorization: Bearer fgs_…` or the `fg_session` cookie), filters tools by role capability, and audits mutations. Tools cover providers, provider health, routes, usage, recent requests, key listing and scoped key minting.
 
 ---
 
@@ -78,8 +79,8 @@ Workspace equivalents: `npm run build` (`tsc -b && vite build`), `npm run lint` 
 - **Caches & Concurrency:** Never hold `Mutex` or run SQLite writes in proxy handlers. When admin endpoints mutate `providers`/`routing_rules`, `model_pricing`, `virtual_keys`, or `app_settings`, invalidate the corresponding cache **and** await `run_pending_tasks().await` (or update `AtomicBool`/`AuthService`) immediately.
 
 ### Frontend (`apps/web`)
-- **UI & Styling (`apps/web/AGENTS.md` + `src/index.css`):** Import Astryx components by deep path (`@astryxdesign/core/Button`, `/Stack`, `/Table`, `/Dialog`, etc.) wrapped under `<Theme>` and `<LayerProvider>`. The app uses the generated `neutral` theme via `src/astryx-themes.ts`; never hand-edit that generated file. `src/index.css` imports Astryx reset/base styles. Prefer `HStack`/`VStack`/`Grid` and component props; raw `<div>` / inline styles are only permitted as minimal DOM hosts for third-party renderers (e.g., Recharts in `UsageCharts.tsx`, table scroll container in `LogsTable.tsx`).
-- **Router & Tables:** Code-based routes in `src/router.tsx` (`SideNavItem` uses `RouterLink` adapter in `App.tsx` mapping `href` -> `to`). `LogsTable.tsx` uses `@tanstack/react-table/legacy` (`useLegacyTable`, `getCoreRowModel`); other tables use Astryx `<Table>` with `T & Record<string, unknown>`, `pixel()`, and `proportional()`.
+- **UI & Styling (`src/index.css` + `src/components/ui/kit.tsx`):** Tailwind v4 with shadcn primitives and a small compatibility layer (`kit.tsx`) that exposes `HStack`/`VStack`/`Grid`, `Section`, `Table`, dialogs, drawers and form controls. Design tokens live in `src/index.css` (warm paper, rust accent, serif display). Use Tailwind utilities and the kit; prefer `HStack`/`VStack`/`Grid` for layout and keep raw `<div>` for minimal DOM hosts (e.g., Recharts wrappers, table scroll containers).
+- **Router & Tables:** Code-based routes in `src/router.tsx` (`SideNavItem` uses `RouterLink` adapter in `App.tsx` mapping `href` -> `to`). `LogsTable.tsx` uses `@tanstack/react-table/legacy` (`useLegacyTable`, `getCoreRowModel`); other tables use the kit `Table` with `T & Record<string, unknown>`, `pixel()`, and `proportional()`. Page layouts use `SplitPage`/`RailSection` (`components/common/PageLayout.tsx`) for main-plus-rail compositions.
 - **TypeScript Strictness (`tsconfig.app.json`):** `strict`, `verbatimModuleSyntax` (`import type` required), `erasableSyntaxOnly` (no TS `enum`/parameter properties), `noUnusedLocals`, `noUnusedParameters`. Use `@/*` alias for `src/*`; keep files focused and modular.
 
 ---
@@ -87,8 +88,8 @@ Workspace equivalents: `npm run build` (`tsc -b && vite build`), `npm run lint` 
 ## Important Files
 
 - **Workspace & Infra:** `Cargo.toml`, `crates/ferrogate/Cargo.toml`, `package.json`, `apps/web/package.json`, `Makefile`, `Dockerfile`, `compose.yaml`, `.github/workflows/ci.yml`, `.env.example`, `.editorconfig`.
-- **Rust Entry & Core:** `crates/ferrogate/src/main.rs` (graceful shutdown + 10s telemetry drain), `lib.rs` (`AppState`, `build_app`, layer stack), `config.rs`, `db.rs`, `assets.rs`, `error.rs`, `routing/mod.rs`, `telemetry.rs`, `cache.rs`, `tokenizer.rs`, `admin/mod.rs`, `proxy/{mod,chat/finish.rs,streaming.rs}`, `providers/{mod,openai,anthropic,gemini}.rs`.
-- **Frontend Entry & Core:** `apps/web/src/main.tsx`, `App.tsx`, `router.tsx`, `index.css`, `astryx-themes.ts`, `api/{client,types}.ts`, `apps/web/vite.config.ts`.
+- **Rust Entry & Core:** `crates/ferrogate/src/main.rs` (graceful shutdown + 10s telemetry drain), `lib.rs` (`AppState`, `build_app`, layer stack), `config.rs`, `db.rs`, `assets.rs`, `error.rs`, `routing/mod.rs`, `telemetry.rs`, `cache.rs`, `tokenizer.rs`, `admin/mod.rs`, `admin/control_mcp.rs`, `proxy/{mod,chat/finish.rs,streaming.rs}`, `providers/{mod,openai,anthropic,gemini}.rs`.
+- **Frontend Entry & Core:** `apps/web/src/main.tsx`, `App.tsx`, `router.tsx`, `index.css`, `components/ui/kit.tsx`, `components/common/PageLayout.tsx`, `api/{client,types}.ts`, `apps/web/vite.config.ts`.
 
 ---
 
@@ -114,35 +115,3 @@ cargo test -p ferrogate --test auth_integration
 cargo test -p ferrogate --test admin_integration
 cargo test -p ferrogate --test assets_integration
 ```
-
-<!-- ASTRYX:START -->
-Astryx v0.7.15 · 174 components
-CLI: run every command as `npx astryx <cmd>` (shown below as `astryx ...`).
-
-SETUP (once, in app entry e.g. main.tsx) — without these, components render unstyled:
-  import "@astryxdesign/core/reset.css";
-  import "@astryxdesign/core/astryx.css";
-
-WORKFLOW — start every page from a template, never from scratch:
-1. `astryx build "<idea>"` — names the template to scaffold from and the parts it lacks.
-2. `astryx template <name> <path>` — scaffold it; keep its frame, gap and padding; replace the content.
-3. `astryx template <Block>` for parts it lacks; `astryx component <Name>` to read props before using one.
-Changing an existing page? Keep it: skip step 2 and add blocks/components inside its sections.
-Before you deliver a build, run `astryx doctor --built <dir>`; don't deliver it if it fails.
-
-RULES:
-- No <div> — components handle all layout and spacing.
-- Read `astryx docs layout` before changing a template's frame.
-- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.
-- Style with component props first, then tokens (var(--color-*|--spacing-*|--radius-*)). No raw hex/px. No StyleX/Tailwind compiler here — don't use xstyle/utility classes directly. Some templates use StyleX and need a compiler plugin; see `astryx docs styling-overview`.
-- Palettes and custom colors go through the theme, never :root overrides. Run `astryx theme add <slug>` to import; `theme eject <slug>` only forks source. See `astryx docs theme`.
-- SELF-CHECK: re-read the file; replace any raw <div>/<span>, imported .css/@apply, or hardcoded #hex/px with the component or a token.
-
-`astryx help` lists every command. Key ones beyond the workflow:
-  search "<query>"   find any component / hook / doc / template
-  discover <words>   integrations you could add
-  docs <topic>       getting-started, principles, tokens, theme … (`astryx docs` lists all)
-  docs cli           commands and API reference
-  docs authoring     build an integration package, and every field it holds
-  upgrade --from <old version> --apply   run after a dependency bump
-<!-- ASTRYX:END -->

@@ -26,5 +26,6 @@ export const queryKeys = {
   semanticStats: ['settings', 'semantic'] as const,
   settings: ['settings'] as const,
   pricing: ['pricing'] as const,
+  audit: (query: string) => ['audit', query] as const,
   session: ['session'] as const,
 }

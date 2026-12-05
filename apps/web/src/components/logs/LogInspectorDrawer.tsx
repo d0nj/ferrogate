@@ -1,10 +1,10 @@
-import { Badge } from '@astryxdesign/core/Badge';
-import { CodeBlock } from '@astryxdesign/core/CodeBlock';
-import { Divider } from '@astryxdesign/core/Divider';
-import { Drawer, DrawerHeader } from '@astryxdesign/core/Drawer';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Badge } from '@/components/ui/kit';
+import { CodeBlock } from '@/components/ui/kit';
+import { Divider } from '@/components/ui/kit';
+import { Drawer, DrawerHeader } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 import type { RequestLogDto, RoutingAttempt } from '@/api/types';
 import { formatMs, formatNumber, formatTime, formatUsd } from '@/utils/format';

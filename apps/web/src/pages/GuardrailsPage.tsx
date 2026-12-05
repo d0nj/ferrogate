@@ -1,25 +1,26 @@
 import { useState } from "react";
 
-import { Badge } from "@astryxdesign/core/Badge";
-import { Button } from "@astryxdesign/core/Button";
-import { Section } from "@astryxdesign/core/Section";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Code } from "@astryxdesign/core/Code";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
-import { pixel, proportional, Table } from "@astryxdesign/core/Table";
-import type { TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Badge } from '@/components/ui/kit';
+import { Button } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { EmptyState } from '@/components/ui/kit';
+import { Code } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Icon } from '@/components/ui/kit';
+import { IconButton } from '@/components/ui/kit';
+import { pixel, proportional, Table } from '@/components/ui/kit';
+import type { TableColumn } from '@/components/ui/kit';
+import { Text } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 import { PencilSquareIcon, PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 
 import { api } from "@/api/client";
 import type { GuardrailDto } from "@/api/types";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { ErrorBanner } from "@/components/common/ErrorBanner";
-import { useToast } from "@astryxdesign/core/Toast";
+import { PanelHeader } from "@/components/common/PanelHeader";
+import { StatStrip } from "@/components/common/StatStrip";
+import { useToast } from '@/components/ui/kit';
 import { usePageAction } from "@/components/common/use-page-action";
 import { usePageDetail } from "@/components/common/use-page-detail";
 import { GuardrailDialog } from "@/components/guardrails/GuardrailDialog";
@@ -167,16 +168,36 @@ export function GuardrailsPage() {
     <VStack gap={4}>
       {confirmDialog}
       <ErrorBanner message={guardrailsState.error?.message ?? actionError} />
+      <StatStrip
+        stats={[
+          { label: 'Rules', value: String(guardrails.length) },
+          {
+            label: 'Active',
+            value: String(guardrails.filter((rule) => rule.is_active).length),
+          },
+          {
+            label: 'Blocking',
+            value: String(guardrails.filter((rule) => rule.action === 'block').length),
+          },
+          {
+            label: 'Redacting',
+            value: String(guardrails.filter((rule) => rule.action === 'redact').length),
+          },
+        ]}
+      />
       <Section padding={0}>
-        <VStack gap={3}>
-          <Heading level={3}>Rules</Heading>
-          <Table
-            data={guardrails as GuardrailRow[]}
-            idKey="id"
-            density="spacious"
-            dividers="grid"
-            hasHover
-            textOverflow="truncate"
+        <PanelHeader
+          eyebrow="Policy"
+          title="Guardrail rules"
+          description="Checks run in priority order. Blocking rules stop the request; redaction rewrites the payload."
+        />
+        <Table
+          data={guardrails as GuardrailRow[]}
+          idKey="id"
+          density="spacious"
+          dividers="rows"
+          hasHover
+          textOverflow="truncate"
             columns={[
               ...guardrailColumns,
               {
@@ -215,7 +236,6 @@ export function GuardrailsPage() {
               />
             }
           />
-        </VStack>
       </Section>
       {dialog.isOpen ? (
         <GuardrailDialog

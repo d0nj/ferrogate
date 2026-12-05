@@ -2,13 +2,13 @@ import { useState } from "react";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Button } from "@astryxdesign/core/Button";
-import { HStack, VStack } from "@astryxdesign/core/Stack";
-import { NumberInput } from "@astryxdesign/core/NumberInput";
-import { Section } from "@astryxdesign/core/Section";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Switch } from "@astryxdesign/core/Switch";
-import { Heading, Text } from "@astryxdesign/core/Text";
+import { Button } from '@/components/ui/kit';
+import { HStack, VStack } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Section } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { Heading, Text } from '@/components/ui/kit';
 
 import { api } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";

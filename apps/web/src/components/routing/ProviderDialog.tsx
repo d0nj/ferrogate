@@ -1,20 +1,19 @@
 import { useState } from 'react';
 
-import { Button } from '@astryxdesign/core/Button';
-import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
-import { Grid } from '@astryxdesign/core/Grid';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Layout, LayoutContent, LayoutFooter } from '@astryxdesign/core/Layout';
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { Selector } from '@astryxdesign/core/Selector';
-import { Switch } from '@astryxdesign/core/Switch';
-import { TextInput } from '@astryxdesign/core/TextInput';
-import { VStack } from '@astryxdesign/core/VStack';
+import { Button } from '@/components/ui/kit';
+import { Dialog, DialogHeader } from '@/components/ui/kit';
+import { Grid } from '@/components/ui/kit';
+import { HStack } from '@/components/ui/kit';
+import { Layout, LayoutContent, LayoutFooter } from '@/components/ui/kit';
+import { NumberInput } from '@/components/ui/kit';
+import { Selector } from '@/components/ui/kit';
+import { Switch } from '@/components/ui/kit';
+import { TextInput } from '@/components/ui/kit';
+import { VStack } from '@/components/ui/kit';
 
 import { api } from '@/api/client';
 import type { ApiDialect, ProviderDto, ProviderKind } from '@/api/types';
 import { ErrorBanner } from '@/components/common/ErrorBanner';
-import { MultiSelector } from '@astryxdesign/core/MultiSelector';
 
 const PROVIDER_TYPES: ProviderKind[] = ['openai', 'anthropic', 'gemini', 'typesafe'];
 const API_DIALECTS: ApiDialect[] = ['chat', 'responses'];
@@ -31,24 +30,18 @@ export function ProviderDialog({ isOpen, onOpenChange, provider, onSaved }: Prov
   const [providerType, setProviderType] = useState<string>(provider?.provider_type ?? 'openai');
   const [apiDialect, setApiDialect] = useState<string>(provider?.api_dialect ?? 'chat');
   const [baseUrl, setBaseUrl] = useState(provider?.base_url ?? '');
-  const [apiKey, setApiKey] = useState('');
-  const [models, setModels] = useState<string[]>(provider?.models ?? []);
   const [timeoutMs, setTimeoutMs] = useState<number | null>(provider?.timeout_ms ?? 30000);
   const [isActive, setIsActive] = useState(provider?.is_active ?? true);
   const [error, setError] = useState<string | null>(null);
-  // Known models plus anything already stored on the provider, so an existing
-  // selection stays visible even when it is absent from the catalogue.
-  const modelOptions = [...new Set([...(provider?.models ?? []), ...models])];
   const isDialectSelectable = providerType === 'openai';
   const effectiveDialect = isDialectSelectable ? apiDialect : 'chat';
 
   async function save() {
     const trimmedName = name.trim();
     const trimmedUrl = baseUrl.trim();
-    const parsedModels = models;
 
-    if (!trimmedName || !trimmedUrl || parsedModels.length === 0) {
-      setError('Name, base URL and at least one model are required.');
+    if (!trimmedName || !trimmedUrl) {
+      setError('Name and base URL are required.');
       return;
     }
 
@@ -60,8 +53,6 @@ export function ProviderDialog({ isOpen, onOpenChange, provider, onSaved }: Prov
           provider_type: providerType as ProviderKind,
           api_dialect: effectiveDialect as ApiDialect,
           base_url: trimmedUrl,
-          api_key: apiKey.trim() ? apiKey.trim() : undefined,
-          models: parsedModels,
           is_active: isActive,
           timeout_ms: timeoutMs ?? undefined,
         });
@@ -71,8 +62,6 @@ export function ProviderDialog({ isOpen, onOpenChange, provider, onSaved }: Prov
           provider_type: providerType as ProviderKind,
           api_dialect: effectiveDialect as ApiDialect,
           base_url: trimmedUrl,
-          api_key: apiKey.trim(),
-          models: parsedModels,
           is_active: isActive,
           timeout_ms: timeoutMs ?? undefined,
         });
@@ -132,33 +121,14 @@ export function ProviderDialog({ isOpen, onOpenChange, provider, onSaved }: Prov
                 onChange={setBaseUrl}
                 placeholder="https://api.openai.com/v1"
               />
-              <TextInput
-                label="API key"
-                type="password"
-                value={apiKey}
-                onChange={setApiKey}
-                placeholder={provider?.has_api_key ? 'Leave blank to keep current key' : 'sk-…'}
+              <NumberInput
+                label="Timeout (ms)"
+                value={timeoutMs}
+                min={1000}
+                step={1000}
+                isIntegerOnly
+                onChange={setTimeoutMs}
               />
-              <Grid columns={{ minWidth: 220, max: 2 }} gap={3}>
-                <MultiSelector
-                  label="Models"
-                  options={modelOptions}
-                  value={models}
-                  onChange={setModels}
-                  placeholder="Select models"
-                  hasSearch
-                  hasCreate
-                  hasClear
-                />
-                <NumberInput
-                  label="Timeout (ms)"
-                  value={timeoutMs}
-                  min={1000}
-                  step={1000}
-                  isIntegerOnly
-                  onChange={setTimeoutMs}
-                />
-              </Grid>
               <Switch label="Active" value={isActive} onChange={setIsActive} />
             </VStack>
           </LayoutContent>

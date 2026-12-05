@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 
-import { Card } from '@astryxdesign/core/Card'
-import { Section } from '@astryxdesign/core/Section'
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
-import { HStack, VStack } from '@astryxdesign/core/Stack'
-import { Heading, Text } from '@astryxdesign/core/Text'
+import { Card } from '@/components/ui/kit'
+import { Section } from '@/components/ui/kit'
+import { SegmentedControl, SegmentedControlItem } from '@/components/ui/kit'
+import { HStack, VStack } from '@/components/ui/kit'
+import { Heading, Text } from '@/components/ui/kit'
 import {
   Area,
   AreaChart,
@@ -21,14 +21,14 @@ import { formatNumber, formatUsd } from '@/utils/format'
 type Metric = 'tokens' | 'spend'
 
 const SERIES_COLORS = [
-  'var(--color-data-categorical-orange)',
-  'var(--color-data-categorical-cyan)',
-  'var(--color-data-categorical-green)',
-  'var(--color-data-categorical-purple)',
-  'var(--color-data-categorical-blue)',
-  'var(--color-data-categorical-pink)',
-  'var(--color-data-categorical-red)',
-  'var(--color-data-categorical-teal)',
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+  'var(--chart-7)',
+  'var(--chart-8)',
 ]
 
 const MAX_SERIES = SERIES_COLORS.length
@@ -138,17 +138,12 @@ export function UsageCharts({ buckets, isLoading }: UsageChartsProps) {
   const { points, series } = useMemo(() => buildModel(buckets, metric), [buckets, metric])
 
   return (
-    <Section paddingInline={0} paddingBlock={4} dividers={['bottom']}>
-      <VStack gap={4}>
-        <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap">
+    <Section padding={0}>
+      <VStack gap={0}>
+        <HStack hAlign="between" vAlign="end" gap={3} wrap="wrap" className="border-b p-4">
           <VStack gap={1}>
-            <Text type="supporting" size="2xs" weight="medium" textWrap="nowrap">
-              USAGE
-            </Text>
-            <Heading level={2}>Tokens &amp; spend by model</Heading>
-            <Text type="supporting">
-              Stacked by model · provider, top {MAX_SERIES} series in the window
-            </Text>
+            <Text type="label">Usage by model</Text>
+            <Heading level={2}>Tokens &amp; spend</Heading>
           </VStack>
           <SegmentedControl
             label="Usage metric"
@@ -162,49 +157,66 @@ export function UsageCharts({ buckets, isLoading }: UsageChartsProps) {
         </HStack>
 
         {series.length === 0 ? (
-          <Text color="secondary">{isLoading ? 'Loading series…' : 'No traffic in this window'}</Text>
+          <div className="flex flex-col items-start gap-1 p-6">
+            <Text weight="medium">{isLoading ? 'Loading series…' : 'No traffic in this window'}</Text>
+            <Text type="supporting">
+              Routed requests appear here within a few seconds of completion.
+            </Text>
+          </div>
         ) : (
-          <VStack width="100%" height={288}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid
-                  stroke="var(--color-border)"
-                  strokeDasharray="3 3"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  axisLine={false}
-                  minTickGap={24}
-                  tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  width={56}
-                  tickFormatter={(value: number) => formatAxis(value, metric)}
-                  tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
-                />
-                <Tooltip
-                  cursor={{ stroke: 'var(--color-border-emphasized)' }}
-                  content={<ChartTooltip metric={metric} />}
-                />
-                {series.map((key, index) => (
-                  <Area
-                    key={key}
-                    type="monotone"
-                    dataKey={key}
-                    stackId="usage"
-                    stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
-                    fill={SERIES_COLORS[index % SERIES_COLORS.length]}
-                    fillOpacity={0.28}
-                    strokeWidth={1.5}
-                    isAnimationActive={false}
+          <VStack gap={3} padding={4}>
+            <HStack gap={3} wrap="wrap">
+              {series.map((key, index) => (
+                <HStack key={key} gap={1.5} vAlign="center">
+                  <span
+                    aria-hidden="true"
+                    className="size-2"
+                    style={{ backgroundColor: SERIES_COLORS[index % SERIES_COLORS.length] }}
                   />
-                ))}
-              </AreaChart>
-            </ResponsiveContainer>
+                  <Text size="xs" color="secondary" maxLines={1}>
+                    {key}
+                  </Text>
+                </HStack>
+              ))}
+            </HStack>
+            <VStack width="100%" height={260}>
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                  <CartesianGrid stroke="var(--border)" strokeDasharray="2 4" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={24}
+                    tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={52}
+                    tickFormatter={(value: number) => formatAxis(value, metric)}
+                    tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }}
+                  />
+                  <Tooltip
+                    cursor={{ stroke: 'var(--border)' }}
+                    content={<ChartTooltip metric={metric} />}
+                  />
+                  {series.map((key, index) => (
+                    <Area
+                      key={key}
+                      type="monotone"
+                      dataKey={key}
+                      stackId="usage"
+                      stroke={SERIES_COLORS[index % SERIES_COLORS.length]}
+                      fill={SERIES_COLORS[index % SERIES_COLORS.length]}
+                      fillOpacity={0.18}
+                      strokeWidth={1.5}
+                      isAnimationActive={false}
+                    />
+                  ))}
+                </AreaChart>
+              </ResponsiveContainer>
+            </VStack>
           </VStack>
         )}
       </VStack>
