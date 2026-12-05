@@ -18,9 +18,6 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             exe: ferrogate.exe
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            exe: ferrogate
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:

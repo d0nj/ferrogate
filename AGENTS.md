@@ -34,7 +34,7 @@ FerroGate is a single-binary, local-first AI API gateway and control plane. A Ru
 - `crates/ferrogate/src/` — Rust gateway (`admin/`, `auth/`, `entities/`, `migration/`, `providers/`, `proxy/`, plus root state/config/cache/routing/telemetry modules).
 - `crates/ferrogate/tests/` — Integration test binaries (`admin_integration.rs`, `assets_integration.rs`, `auth_integration.rs`, `proxy_integration/`).
 - `apps/web/src/` — React SPA (`api/`, `components/{common,guardrails,keys,logs,mcp,overview,playground,prompts,routing,settings,users,webhooks}/`, `hooks/`, `pages/`, `utils/`).
-- `.github/workflows/` — `ci.yml` (push to `main` + PRs): `frontend` (lint + build, uploads `web-dist`) → `backend` (fmt/clippy/test; release build only on non-PR) → `image` (GHCR push only on non-PR). `release.yml` (push of a `v*` tag): Linux/Windows/macOS release tarballs.
+- `.github/workflows/` — `ci.yml` (push to `main` + PRs): `frontend` (lint + build, uploads `web-dist`) → `backend` (fmt/clippy/test; release build only on non-PR) → `image` (GHCR push only on non-PR). `release.yml` (push of a `v*` tag): Linux/Windows release tarballs.
 
 ---
 
