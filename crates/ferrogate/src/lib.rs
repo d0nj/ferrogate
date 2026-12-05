@@ -45,6 +45,7 @@ use tower_http::{
 };
 
 use crate::{
+    admin::control_mcp,
     cache::ResponseCache,
     config::AppConfig,
     entities::app_setting,
@@ -81,6 +82,46 @@ pub struct AppState {
     pub observability: Arc<crate::observability::Observability>,
     pub login_throttle: Arc<crate::auth::throttle::LoginThrottle>,
     session_store: Arc<crate::auth::session::SessionStore>,
+    background: Arc<BackgroundTask>,
+}
+
+struct BackgroundTask {
+    stop: tokio::sync::watch::Sender<bool>,
+    handle: std::sync::Mutex<Option<tokio::task::JoinHandle<()>>>,
+}
+
+impl BackgroundTask {
+    fn new() -> Self {
+        let (stop, _) = tokio::sync::watch::channel(false);
+        Self {
+            stop,
+            handle: std::sync::Mutex::new(None),
+        }
+    }
+
+    fn subscribe(&self) -> tokio::sync::watch::Receiver<bool> {
+        self.stop.subscribe()
+    }
+
+    fn install(&self, handle: tokio::task::JoinHandle<()>) {
+        let mut slot = self
+            .handle
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        *slot = Some(handle);
+    }
+
+    async fn shutdown(&self) {
+        let _ = self.stop.send(true);
+        let handle = self
+            .handle
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take();
+        if let Some(handle) = handle {
+            let _ = handle.await;
+        }
+    }
 }
 
 impl AppState {
@@ -146,6 +187,7 @@ impl AppState {
             observability: Arc::new(crate::observability::Observability::from_config(&config)),
             login_throttle: Arc::new(crate::auth::throttle::LoginThrottle::new()),
             session_store: Arc::new(crate::auth::session::SessionStore::new(db.clone())),
+            background: Arc::new(BackgroundTask::new()),
             db,
             config,
         };
@@ -184,6 +226,11 @@ impl AppState {
             sender,
         ));
         state.spawn_production_log_retention();
+        let pruner = state.session_store.spawn_pruner(
+            crate::auth::session::SESSION_PRUNE_INTERVAL,
+            state.background.subscribe(),
+        );
+        state.background.install(pruner);
 
         let worker = spawn_telemetry_worker(
             state.db.clone(),
@@ -192,6 +239,7 @@ impl AppState {
             state.metrics.clone(),
             state.observability.clone(),
             state.http_client.clone(),
+            state.guardrails.webhook_sender(),
         );
         (state, worker)
     }
@@ -255,6 +303,10 @@ impl AppState {
 
     pub fn sessions(&self) -> &Arc<crate::auth::session::SessionStore> {
         &self.session_store
+    }
+
+    pub async fn shutdown_background_tasks(&self) {
+        self.background.shutdown().await;
     }
 
     fn spawn_production_log_retention(&self) {
@@ -348,6 +400,7 @@ pub fn build_app(state: AppState) -> Router {
 
     let control = Router::new()
         .route("/health", get(health))
+        .merge(control_mcp::router())
         .merge(guarded_metrics)
         .merge(guarded_admin)
         .fallback(assets::serve_spa)

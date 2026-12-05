@@ -16,7 +16,8 @@ use crate::{
 };
 
 const DEFAULT_PAGE_SIZE: u64 = 25;
-const MAX_PAGE_SIZE: u64 = 50;
+const MAX_PAGE: u64 = 1_000_000;
+const MAX_PAGE_SIZE: u64 = 200;
 const MAX_SEARCH_LEN: usize = 128;
 
 #[derive(Debug, Deserialize)]
@@ -146,7 +147,7 @@ pub async fn list(
     State(state): State<AppState>,
     Query(query): Query<LogsQuery>,
 ) -> AppResult<Json<Value>> {
-    let page = query.page.unwrap_or(1).max(1);
+    let page = query.page.unwrap_or(1).clamp(1, MAX_PAGE);
     let page_size = query
         .page_size
         .unwrap_or(DEFAULT_PAGE_SIZE)

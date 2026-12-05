@@ -18,6 +18,8 @@ pub const TOKEN_PREFIX: &str = "fgs_";
 
 pub const SESSION_TTL_SECS: u64 = 43_200;
 
+pub const SESSION_PRUNE_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
 const SESSION_CAPACITY: u64 = 4_096;
 
 const REDIS_KEY_PREFIX: &str = "fg:session:";
@@ -231,6 +233,15 @@ impl SessionStore {
         }
     }
 
+    pub fn spawn_pruner(
+        self: &Arc<Self>,
+        period: Duration,
+        shutdown: tokio::sync::watch::Receiver<bool>,
+    ) -> tokio::task::JoinHandle<()> {
+        let store = self.clone();
+        tokio::spawn(async move { run_pruner(store, period, shutdown).await })
+    }
+
     async fn read_redis(&self, token: &str, now: u64) -> Option<Session> {
         let redis = self.redis.as_ref()?;
         let session: Session = redis.get_json(&redis_key(token)).await?;
@@ -287,6 +298,35 @@ impl SessionStore {
     async fn remove_redis(&self, token: &str) {
         if let Some(redis) = self.redis.as_ref() {
             redis.delete_prefix(&redis_key(token)).await;
+        }
+    }
+}
+
+async fn run_pruner(
+    store: Arc<SessionStore>,
+    period: Duration,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+) {
+    if *shutdown.borrow() {
+        return;
+    }
+
+    let mut ticker = tokio::time::interval(period);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+    loop {
+        tokio::select! {
+            _ = ticker.tick() => {
+                let removed = store.prune_expired().await;
+                if removed > 0 {
+                    tracing::info!(removed, "pruned expired admin sessions");
+                }
+            }
+            changed = shutdown.changed() => {
+                if changed.is_err() || *shutdown.borrow() {
+                    break;
+                }
+            }
         }
     }
 }

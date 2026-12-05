@@ -149,6 +149,10 @@ impl GuardrailEngine {
         self.webhooks.emit(event);
     }
 
+    pub fn webhook_sender(&self) -> WebhookSender {
+        self.webhooks.clone()
+    }
+
     pub async fn check_input(
         &self,
         request: &mut ChatCompletionRequest,

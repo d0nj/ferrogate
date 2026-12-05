@@ -204,6 +204,34 @@ async fn prune_expired_drops_only_stale_rows() {
 }
 
 #[tokio::test]
+async fn pruner_task_prunes_periodically_and_stops_on_signal() {
+    let now = Arc::new(AtomicU64::new(NOW));
+    let store = Arc::new(fixed_store(Arc::clone(&now)).await);
+    let session = store
+        .mint("user-1".into(), "ops@example.com".into(), Role::Admin)
+        .await;
+
+    now.store(NOW + SESSION_TTL_SECS + 1, Ordering::Relaxed);
+
+    let (stop, shutdown) = tokio::sync::watch::channel(false);
+    let handle = store.spawn_pruner(Duration::from_millis(10), shutdown);
+
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while row_exists(&store.db, &session.token).await {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("pruner should remove the expired row");
+
+    stop.send(true).expect("pruner should still be listening");
+    tokio::time::timeout(Duration::from_secs(2), handle)
+        .await
+        .expect("pruner should stop after the shutdown signal")
+        .expect("pruner should not panic");
+}
+
+#[tokio::test]
 async fn tokens_are_unique_and_prefixed() {
     let store = store().await;
     let mut tokens = std::collections::HashSet::new();

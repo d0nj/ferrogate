@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod auth;
 pub mod cache;
+pub mod control_mcp;
 mod csrf;
 pub mod guardrails;
 pub mod keys;

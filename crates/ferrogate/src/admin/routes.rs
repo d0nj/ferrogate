@@ -68,7 +68,9 @@ fn route_not_found(alias: &str) -> AppError {
     AppError::NotFound(format!("route '{alias}' not found"))
 }
 
-async fn load_targets(state: &AppState) -> AppResult<BTreeMap<String, Vec<RouteTargetDto>>> {
+pub(crate) async fn load_targets(
+    state: &AppState,
+) -> AppResult<BTreeMap<String, Vec<RouteTargetDto>>> {
     let rows = routing_rule::Entity::find()
         .find_also_related(provider::Entity)
         .order_by_asc(routing_rule::Column::Alias)
@@ -98,11 +100,11 @@ async fn load_alias_targets(state: &AppState, alias: &str) -> AppResult<Vec<Rout
         .collect())
 }
 
-async fn load_fallbacks(state: &AppState) -> AppResult<BTreeMap<String, Vec<String>>> {
+pub(crate) async fn load_fallbacks(state: &AppState) -> AppResult<BTreeMap<String, Vec<String>>> {
     crate::routing::read_route_fallbacks(&state.db).await
 }
 
-async fn load_strategies(state: &AppState) -> AppResult<BTreeMap<String, TierStrategy>> {
+pub(crate) async fn load_strategies(state: &AppState) -> AppResult<BTreeMap<String, TierStrategy>> {
     let policy: RoutingPolicy = crate::routing::read_policy(&state.db).await?;
     Ok(policy
         .alias_strategies
@@ -111,7 +113,7 @@ async fn load_strategies(state: &AppState) -> AppResult<BTreeMap<String, TierStr
         .collect())
 }
 
-fn build_dto(
+pub(crate) fn build_dto(
     alias: String,
     targets: Vec<RouteTargetDto>,
     fallbacks: &BTreeMap<String, Vec<String>>,

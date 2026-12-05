@@ -674,6 +674,26 @@ async fn logs_paginate_filter_and_expose_detail_payload() {
     assert_eq!(second_page["items"].as_array().unwrap().len(), 2);
     assert_ne!(first_page["items"][0]["id"], second_page["items"][0]["id"]);
 
+    let (_, largest) = harness.get("/admin/api/logs?page_size=200").await;
+    assert_eq!(largest["page_size"], 200);
+    assert_eq!(largest["items"].as_array().unwrap().len(), 6);
+
+    let (_, capped) = harness.get("/admin/api/logs?page_size=1000").await;
+    assert_eq!(capped["page_size"], 200);
+
+    let (_, minimum) = harness.get("/admin/api/logs?page_size=0").await;
+    assert_eq!(minimum["page_size"], 1);
+
+    let (_, first_page_again) = harness.get("/admin/api/logs?page=0&page_size=2").await;
+    assert_eq!(first_page_again["page"], 1);
+
+    let (status, extreme_page) = harness
+        .get("/admin/api/logs?page=18446744073709551615&page_size=200")
+        .await;
+    assert_eq!(status, reqwest::StatusCode::OK);
+    assert_eq!(extreme_page["page"], 1_000_000);
+    assert!(extreme_page["items"].as_array().unwrap().is_empty());
+
     let (status, errors) = harness.get("/admin/api/logs?status=500").await;
     assert_eq!(status, reqwest::StatusCode::OK);
     assert_eq!(errors["total"], 1);
@@ -1113,4 +1133,151 @@ async fn delete_log_removes_the_row() {
 
     let (status, _) = harness.get("/admin/api/logs/log-gone").await;
     assert_eq!(status, reqwest::StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn control_mcp_lists_tools_and_mints_keys() {
+    use ferrogate::auth::role::Role;
+
+    let harness = AdminHarness::start().await;
+    harness
+        .seed_provider("prov-mcp", "MCP Provider", "sk-secret-value-1234")
+        .await;
+    harness
+        .seed_log("log-mcp", &rfc3339_minutes_ago(5), 200, 0.01, Some(120.0))
+        .await;
+
+    let owner = harness
+        .state
+        .sessions()
+        .mint(
+            "user-owner".to_string(),
+            "owner@test.local".to_string(),
+            Role::Owner,
+        )
+        .await;
+
+    let app: Router = ferrogate::admin::router()
+        .merge(ferrogate::admin::control_mcp::router())
+        .with_state(harness.state.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        let _ = axum::serve(listener, app).await;
+    });
+    let base = format!("http://{addr}");
+    let client = reqwest::Client::new();
+
+    let rpc = |method: &str, params: Value| json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+
+    let response = client
+        .post(format!("{base}/admin/mcp"))
+        .json(&rpc(
+            "initialize",
+            json!({ "protocolVersion": "2025-06-18" }),
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+    let call = |body: Value| {
+        client
+            .post(format!("{base}/admin/mcp"))
+            .bearer_auth(&owner.token)
+            .json(&body)
+            .send()
+    };
+
+    let response = call(rpc("initialize", json!({}))).await.unwrap();
+    assert_eq!(response.status(), reqwest::StatusCode::OK);
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(body["result"]["serverInfo"]["name"], "ferrogate-control");
+
+    let response = call(rpc("tools/list", json!({}))).await.unwrap();
+    let body: Value = response.json().await.unwrap();
+    let names: Vec<&str> = body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(names.contains(&"create_virtual_key"));
+    assert!(names.contains(&"list_recent_requests"));
+    assert!(names.contains(&"list_routes"));
+
+    let response = call(rpc(
+        "tools/call",
+        json!({ "name": "list_recent_requests", "arguments": { "limit": 5 } }),
+    ))
+    .await
+    .unwrap();
+    let body: Value = response.json().await.unwrap();
+    let requests = &body["result"]["structuredContent"]["requests"];
+    assert_eq!(requests.as_array().unwrap().len(), 1);
+    assert!(requests[0].get("request_messages").is_none());
+    assert!(requests[0].get("response_text").is_none());
+
+    let response = call(rpc(
+        "tools/call",
+        json!({
+            "name": "create_virtual_key",
+            "arguments": { "name": "agent-key", "budget_usd": 2.5, "rpm_limit": 30 }
+        }),
+    ))
+    .await
+    .unwrap();
+    let body: Value = response.json().await.unwrap();
+    let minted = &body["result"]["structuredContent"];
+    assert_eq!(body["result"]["isError"], false);
+    assert!(minted["plaintext_key"]
+        .as_str()
+        .unwrap()
+        .starts_with("sk-fg-"));
+
+    let audit = ferrogate::entities::audit_log::Entity::find()
+        .filter(ferrogate::entities::audit_log::Column::Action.eq("mcp create_virtual_key"))
+        .one(&harness.db)
+        .await
+        .unwrap();
+    assert!(audit.is_some(), "mint must be audited");
+
+    let viewer = harness
+        .state
+        .sessions()
+        .mint(
+            "user-viewer".to_string(),
+            "viewer@test.local".to_string(),
+            Role::Viewer,
+        )
+        .await;
+    let response = client
+        .post(format!("{base}/admin/mcp"))
+        .bearer_auth(&viewer.token)
+        .json(&rpc("tools/list", json!({})))
+        .send()
+        .await
+        .unwrap();
+    let body: Value = response.json().await.unwrap();
+    let names: Vec<&str> = body["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(!names.contains(&"create_virtual_key"));
+    assert!(!names.contains(&"list_providers"));
+
+    let response = client
+        .post(format!("{base}/admin/mcp"))
+        .bearer_auth(&viewer.token)
+        .json(&rpc(
+            "tools/call",
+            json!({ "name": "create_virtual_key", "arguments": { "name": "nope" } }),
+        ))
+        .send()
+        .await
+        .unwrap();
+    let body: Value = response.json().await.unwrap();
+    assert_eq!(body["error"]["code"], -32001);
 }

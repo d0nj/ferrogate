@@ -30,6 +30,8 @@ use std::{
 
 use sea_orm::DatabaseConnection;
 
+use rand::Rng;
+
 use crate::{
     entities::{app_setting, provider},
     error::{AppError, AppResult},
@@ -297,7 +299,8 @@ impl RoutingService {
             });
             let tier = &mut targets[start..end];
             match strategy {
-                TierStrategy::Weighted | TierStrategy::Priority => {}
+                TierStrategy::Weighted => weighted_order(tier),
+                TierStrategy::Priority => {}
                 TierStrategy::Latency => ewma.sort_span_by_latency(tier),
                 TierStrategy::Cost => cost_sort(tier, pricing).await,
             }
@@ -429,6 +432,40 @@ fn collect_fallbacks(
         }
         chain.push(name.clone());
         collect_fallbacks(fallbacks, name, visited, chain);
+    }
+}
+
+fn weighted_order(tier: &mut [RoutingTarget]) {
+    let mut rng = rand::rng();
+    weighted_order_with(tier, || rng.random::<f64>());
+}
+
+fn weighted_order_with(tier: &mut [RoutingTarget], mut sample: impl FnMut() -> f64) {
+    if tier.len() < 2 {
+        return;
+    }
+
+    let weights: Vec<f64> = tier
+        .iter()
+        .map(|target| target.weight.max(1) as f64)
+        .collect();
+    if weights.windows(2).all(|pair| pair[0] == pair[1]) {
+        return;
+    }
+
+    let mut raced: Vec<(f64, RoutingTarget)> = tier
+        .iter()
+        .cloned()
+        .zip(weights)
+        .map(|(target, weight)| {
+            let uniform = 1.0 - sample().clamp(0.0, 1.0);
+            (-uniform.ln() / weight, target)
+        })
+        .collect();
+
+    raced.sort_by(|left, right| left.0.total_cmp(&right.0));
+    for (slot, (_, target)) in raced.into_iter().enumerate() {
+        tier[slot] = target;
     }
 }
 
@@ -584,5 +621,66 @@ mod tests {
         let chain = fallback_chain(&map, "a");
         assert_eq!(chain, vec!["b", "c", "d", "e"]);
         assert_eq!(chain.len(), MAX_FALLBACK_HOPS);
+    }
+
+    fn target(id: &str, weight: i64) -> RoutingTarget {
+        RoutingTarget {
+            provider_id: id.to_string(),
+            provider_name: id.to_string(),
+            kind: crate::providers::ProviderKind::OpenAi,
+            dialect: crate::providers::ApiDialect::Chat,
+            base_url: "https://example.invalid".to_string(),
+            api_key: String::new(),
+            upstream_model: "gpt-4o".to_string(),
+            timeout_ms: 1_000,
+            rule_id: None,
+            weight,
+            position: 0,
+            zdr: false,
+            region: None,
+            extra_headers: BTreeMap::new(),
+            selected_key_id: None,
+            selected_key_name: None,
+        }
+    }
+
+    fn ids(tier: &[RoutingTarget]) -> Vec<&str> {
+        tier.iter()
+            .map(|target| target.provider_id.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn equal_weights_keep_position_order() {
+        let mut tier = vec![target("a", 100), target("b", 100), target("c", 100)];
+        weighted_order_with(&mut tier, || panic!("equal weights must not race"));
+        assert_eq!(ids(&tier), vec!["a", "b", "c"]);
+    }
+
+    #[test]
+    fn heavier_target_wins_the_first_slot_in_a_race() {
+        let mut tier = vec![target("light", 1), target("heavy", 3)];
+        let mut samples = [0.9, 0.5].into_iter();
+        weighted_order_with(&mut tier, || samples.next().expect("one sample per target"));
+        assert_eq!(ids(&tier), vec!["heavy", "light"]);
+    }
+
+    #[test]
+    fn weights_bias_the_first_slot_towards_the_heavier_target() {
+        use rand::{rngs::StdRng, Rng, SeedableRng};
+
+        let mut rng = StdRng::seed_from_u64(42);
+        let mut heavy_first = 0;
+        for _ in 0..10_000 {
+            let mut tier = vec![target("light", 1), target("heavy", 3)];
+            weighted_order_with(&mut tier, || rng.random::<f64>());
+            if tier[0].provider_id == "heavy" {
+                heavy_first += 1;
+            }
+        }
+        assert!(
+            heavy_first > 6_500,
+            "heavy target won {heavy_first} of 10000"
+        );
     }
 }

@@ -420,6 +420,113 @@ fn max_tokens_becomes_max_output_tokens() {
 }
 
 #[test]
+fn max_completion_tokens_falls_back_to_max_output_tokens() {
+    let mut req = chat_request(vec![message("user", "hi")], None);
+    req.max_completion_tokens = Some(32);
+
+    let body = responses::build_request_body(&req, "m");
+
+    assert_eq!(body["max_output_tokens"], json!(32));
+}
+
+#[test]
+fn tools_and_structured_output_translate_to_responses_shape() {
+    let mut req = chat_request(vec![message("user", "hi")], None);
+    req.tools = Some(json!([{
+        "type": "function",
+        "function": {
+            "name": "get_weather",
+            "description": "Current weather",
+            "parameters": { "type": "object", "properties": {} },
+            "strict": true
+        }
+    }]));
+    req.tool_choice = Some(json!({
+        "type": "function",
+        "function": { "name": "get_weather" }
+    }));
+    req.response_format = Some(json!({
+        "type": "json_schema",
+        "json_schema": {
+            "name": "person",
+            "strict": true,
+            "schema": { "type": "object", "properties": {} }
+        }
+    }));
+
+    let body = responses::build_request_body(&req, "m");
+
+    assert_eq!(
+        body["tools"],
+        json!([{
+            "type": "function",
+            "name": "get_weather",
+            "description": "Current weather",
+            "parameters": { "type": "object", "properties": {} },
+            "strict": true
+        }])
+    );
+    assert_eq!(
+        body["tool_choice"],
+        json!({ "type": "function", "name": "get_weather" })
+    );
+    assert_eq!(
+        body["text"],
+        json!({
+            "format": {
+                "type": "json_schema",
+                "name": "person",
+                "strict": true,
+                "schema": { "type": "object", "properties": {} }
+            }
+        })
+    );
+}
+
+#[test]
+fn json_object_response_format_translates_to_text_format() {
+    let mut req = chat_request(vec![message("user", "hi")], None);
+    req.response_format = Some(json!({ "type": "json_object" }));
+
+    let body = responses::build_request_body(&req, "m");
+
+    assert_eq!(body["text"], json!({ "format": { "type": "json_object" } }));
+}
+
+#[test]
+fn function_call_output_maps_to_chat_tool_calls() {
+    let value = json!({
+        "id": "resp_tool",
+        "status": "completed",
+        "output": [{
+            "type": "function_call",
+            "call_id": "call_1",
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Paris\"}"
+        }]
+    });
+
+    let parsed = responses::parse_response(&value, "m").expect("parses");
+
+    assert_eq!(parsed.choices[0].message.content, json!(null));
+    assert_eq!(
+        parsed.choices[0].message.tool_calls,
+        Some(json!([{
+            "id": "call_1",
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "arguments": "{\"city\":\"Paris\"}"
+            }
+        }]))
+    );
+    assert_eq!(
+        parsed.choices[0].finish_reason.as_deref(),
+        Some("tool_calls")
+    );
+}
+
+#[test]
 fn response_output_text_and_usage_map_to_chat_shape() {
     let value = json!({
         "id": "resp_123",

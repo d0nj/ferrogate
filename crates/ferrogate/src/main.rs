@@ -25,6 +25,7 @@ async fn run(config: AppConfig) -> AppResult<()> {
     let db = db::init_db(&config.database_url).await?;
     let (state, telemetry_worker) = AppState::from_db_and_config(db.clone(), config.clone()).await;
     let telemetry_tx = state.telemetry.clone();
+    let shutdown_state = state.clone();
     let app = build_app(state);
 
     let addr = config.socket_addr();
@@ -41,6 +42,8 @@ async fn run(config: AppConfig) -> AppResult<()> {
 
     tracing::info!("shutdown requested; flushing telemetry");
 
+    shutdown_state.shutdown_background_tasks().await;
+    drop(shutdown_state);
     drop(telemetry_tx);
     match tokio::time::timeout(std::time::Duration::from_secs(10), telemetry_worker).await {
         Ok(Ok(())) => tracing::info!("telemetry flushed"),

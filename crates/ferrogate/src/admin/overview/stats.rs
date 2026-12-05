@@ -122,6 +122,9 @@ type AggregateTuple = (String, String, String, i64, i64, i64, i64, i64, i64, f64
 pub struct Aggregates {
     pub rows: Vec<AggregateRow>,
     pub ttfts: Vec<f64>,
+    pub latencies: Vec<f64>,
+    pub latency_by_provider: BTreeMap<String, Vec<f64>>,
+    pub ttfts_by_provider: BTreeMap<String, Vec<f64>>,
 }
 
 pub async fn fetch_aggregates(state: &AppState, window: Window) -> AppResult<Aggregates> {
@@ -129,9 +132,32 @@ pub async fn fetch_aggregates(state: &AppState, window: Window) -> AppResult<Agg
     let bucket_format = window.bucket_format();
 
     let rows = aggregate_rows(&state.db, &cutoff, bucket_format).await?;
-    let ttfts = ttft_samples(&state.db, &cutoff).await?;
+    let samples = latency_samples(&state.db, &cutoff).await?;
 
-    Ok(Aggregates { rows, ttfts })
+    let mut ttfts = Vec::new();
+    let mut latencies = Vec::new();
+    let mut latency_by_provider: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    let mut ttfts_by_provider: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+
+    for (provider, latency, ttft) in samples {
+        latencies.push(latency);
+        latency_by_provider
+            .entry(provider.clone())
+            .or_default()
+            .push(latency);
+        if let Some(ttft) = ttft {
+            ttfts.push(ttft);
+            ttfts_by_provider.entry(provider).or_default().push(ttft);
+        }
+    }
+
+    Ok(Aggregates {
+        rows,
+        ttfts,
+        latencies,
+        latency_by_provider,
+        ttfts_by_provider,
+    })
 }
 
 async fn aggregate_rows(
@@ -193,15 +219,23 @@ async fn aggregate_rows(
         .collect())
 }
 
-async fn ttft_samples(db: &DatabaseConnection, cutoff: &str) -> Result<Vec<f64>, sqlx::Error> {
-    let rows: Vec<(f64,)> = sqlx::query_as(
-        "SELECT ttft_ms FROM request_logs WHERE created_at >= ? AND ttft_ms IS NOT NULL",
+async fn latency_samples(
+    db: &DatabaseConnection,
+    cutoff: &str,
+) -> Result<Vec<(String, f64, Option<f64>)>, sqlx::Error> {
+    sqlx::query_as(
+        r#"
+        SELECT
+            COALESCE(routed_provider_name, 'unknown') AS provider,
+            latency_ms,
+            ttft_ms
+        FROM request_logs
+        WHERE created_at >= ?
+        "#,
     )
     .bind(cutoff)
     .fetch_all(db.get_sqlite_connection_pool())
-    .await?;
-
-    Ok(rows.into_iter().map(|(ttft,)| ttft).collect())
+    .await
 }
 
 #[derive(Default)]
@@ -233,7 +267,13 @@ pub fn compute_kpis(aggregates: &Aggregates, window: Window) -> Value {
         "rpm": (totals.requests as f64) / span_minutes,
         "total_spend_usd": (totals.spend_usd * 1_000_000.0).round() / 1_000_000.0,
         "ttft_p50_ms": percentile(&aggregates.ttfts, 50.0),
+        "ttft_p90_ms": percentile(&aggregates.ttfts, 90.0),
         "ttft_p95_ms": percentile(&aggregates.ttfts, 95.0),
+        "ttft_p99_ms": percentile(&aggregates.ttfts, 99.0),
+        "latency_p50_ms": percentile(&aggregates.latencies, 50.0),
+        "latency_p90_ms": percentile(&aggregates.latencies, 90.0),
+        "latency_p95_ms": percentile(&aggregates.latencies, 95.0),
+        "latency_p99_ms": percentile(&aggregates.latencies, 99.0),
         "error_rate_pct": pct(totals.errors as f64, totals.requests as f64),
         "fallback_rate_pct": pct(totals.fallbacks as f64, totals.requests as f64),
         "cache_hit_rate_pct": pct(totals.cache_hits as f64, totals.requests as f64),
@@ -321,13 +361,28 @@ fn parse_bucket(raw: &str) -> Option<DateTime<Utc>> {
         .map(|value| value.and_utc())
 }
 
-pub fn provider_health(state: &AppState, providers: &[provider::Model]) -> Value {
+pub fn provider_health(
+    state: &AppState,
+    providers: &[provider::Model],
+    aggregates: &Aggregates,
+) -> Value {
     let snapshots = state.routing.circuit().snapshots(providers);
 
     Value::Array(
         snapshots
             .into_iter()
             .map(|snap| {
+                let latencies = aggregates
+                    .latency_by_provider
+                    .get(&snap.name)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+                let ttfts = aggregates
+                    .ttfts_by_provider
+                    .get(&snap.name)
+                    .map(Vec::as_slice)
+                    .unwrap_or(&[]);
+
                 json!({
                     "provider_id": snap.provider_id,
                     "name": snap.name,
@@ -338,6 +393,14 @@ pub fn provider_health(state: &AppState, providers: &[provider::Model]) -> Value
                     "total_requests": snap.total_requests,
                     "total_failures": snap.total_failures,
                     "last_error": snap.last_error,
+                    "latency_samples": latencies.len(),
+                    "latency_p50_ms": percentile(latencies, 50.0),
+                    "latency_p90_ms": percentile(latencies, 90.0),
+                    "latency_p95_ms": percentile(latencies, 95.0),
+                    "latency_p99_ms": percentile(latencies, 99.0),
+                    "ttft_p50_ms": percentile(ttfts, 50.0),
+                    "ttft_p95_ms": percentile(ttfts, 95.0),
+                    "ttft_p99_ms": percentile(ttfts, 99.0),
                 })
             })
             .collect(),

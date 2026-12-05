@@ -14,11 +14,14 @@ use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::entities::{request_log, virtual_key};
+use crate::{
+    entities::{request_log, virtual_key},
+    guardrails::webhooks::{WebhookEvent, WebhookSender, EVENT_BUDGET_EXCEEDED},
+};
 
 pub const TELEMETRY_CHANNEL_CAPACITY: usize = 10_000;
 
@@ -208,6 +211,7 @@ pub fn spawn_telemetry_worker(
     metrics: Arc<crate::metrics::Metrics>,
     observability: Arc<crate::observability::Observability>,
     http_client: reqwest::Client,
+    webhooks: WebhookSender,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut buffer: Vec<TelemetryEvent> = Vec::with_capacity(MAX_TELEMETRY_BATCH_SIZE);
@@ -233,7 +237,7 @@ pub fn spawn_telemetry_worker(
                                 }
                             }
                             if buffer.len() >= MAX_TELEMETRY_BATCH_SIZE {
-                                mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer).await;
+                                mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer, &webhooks).await;
                             }
                         }
                         None => break,
@@ -241,14 +245,14 @@ pub fn spawn_telemetry_worker(
                 }
                 _ = ticker.tick() => {
                     if !buffer.is_empty() {
-                        mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer).await;
+                        mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer, &webhooks).await;
                     }
                 }
             }
         }
 
         if !buffer.is_empty() {
-            mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer).await;
+            mirror_flushed_spend_with_live_repair(&db, &live_spend, &mut buffer, &webhooks).await;
         }
 
         tracing::debug!("telemetry worker drained and stopped");
@@ -269,6 +273,7 @@ async fn mirror_flushed_spend_with_live_repair(
     db: &DatabaseConnection,
     live_spend: &DashMap<String, Arc<AtomicI64>>,
     buffer: &mut Vec<TelemetryEvent>,
+    webhooks: &WebhookSender,
 ) {
     let ids: Vec<String> = buffer
         .iter()
@@ -287,11 +292,33 @@ async fn mirror_flushed_spend_with_live_repair(
     {
         Ok(rows) => {
             for row in rows {
+                let delta = spent.get(&row.id).copied().unwrap_or_default();
                 set_or_reset_live_spend(live_spend, &row.id, row.spent_usd);
+                emit_budget_crossing(webhooks, &row, delta);
             }
         }
         Err(err) => tracing::debug!(error = %err, "live spend mirror skipped"),
     }
+}
+
+fn emit_budget_crossing(webhooks: &WebhookSender, row: &virtual_key::Model, spend_delta: f64) {
+    let Some(budget) = crate::auth::positive_budget(row.budget_usd) else {
+        return;
+    };
+    let spent_before = row.spent_usd - spend_delta;
+    if spent_before >= budget || row.spent_usd < budget {
+        return;
+    }
+
+    webhooks.emit(WebhookEvent::new(
+        EVENT_BUDGET_EXCEEDED,
+        json!({
+            "virtual_key_id": row.id,
+            "virtual_key_name": row.name,
+            "spend_usd": row.spent_usd,
+            "budget_usd": budget,
+        }),
+    ));
 }
 
 async fn flush(db: &DatabaseConnection, buffer: &mut Vec<TelemetryEvent>) -> HashMap<String, f64> {
@@ -399,5 +426,191 @@ pub fn content_preview(content: &Value) -> Option<String> {
         Value::String(text) => Some(text.clone()),
         Value::Null => None,
         other => serde_json::to_string(other).ok(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{path::PathBuf, sync::Arc, time::Duration};
+
+    use axum::{extract::State, http::StatusCode, routing::post, Json, Router};
+    use dashmap::DashMap;
+    use sea_orm::{ActiveModelTrait, EntityTrait, Set};
+    use tokio::sync::mpsc;
+
+    use super::*;
+    use crate::{
+        config::AppConfig,
+        crypto::SecretBox,
+        db,
+        entities::{virtual_key, webhook},
+        guardrails::webhooks::{run_worker, WebhookSender},
+        metrics::Metrics,
+        observability::Observability,
+    };
+
+    fn temp_database_url() -> (PathBuf, String) {
+        std::env::set_var(
+            "FERROGATE_ENCRYPTION_KEY",
+            "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+        );
+        let path = std::env::temp_dir().join(format!("ferrogate-telemetry-{}.db", Uuid::new_v4()));
+        let url = format!(
+            "sqlite://{}?mode=rwc",
+            path.display().to_string().replace('\\', "/")
+        );
+        (path, url)
+    }
+
+    async fn hook(
+        State(tx): State<mpsc::UnboundedSender<Value>>,
+        Json(body): Json<Value>,
+    ) -> StatusCode {
+        let _ = tx.send(body);
+        StatusCode::OK
+    }
+
+    async fn wait_for_spend(db: &DatabaseConnection, key_id: &str, at_least: f64) {
+        tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let row = virtual_key::Entity::find_by_id(key_id)
+                    .one(db)
+                    .await
+                    .expect("query key")
+                    .expect("key exists");
+                if row.spent_usd >= at_least {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("spend should settle");
+    }
+
+    fn spend_event(cost_usd: f64) -> TelemetryEvent {
+        let mut event = TelemetryEvent::new("gpt-4o-mini", false);
+        event.virtual_key_id = Some("key-budget".to_string());
+        event.virtual_key_name = Some("Budget Key".to_string());
+        event.cost_usd = cost_usd;
+        event
+    }
+
+    #[tokio::test]
+    async fn budget_crossing_fires_exactly_one_webhook() {
+        let (path, url) = temp_database_url();
+        let db = db::init_db(&url).await.expect("database");
+
+        virtual_key::ActiveModel {
+            id: Set("key-budget".to_string()),
+            name: Set("Budget Key".to_string()),
+            key_prefix: Set("sk-fg-test".to_string()),
+            key_hash: Set("budget-key-hash".to_string()),
+            budget_usd: Set(Some(1.0)),
+            spent_usd: Set(0.0),
+            rpm_limit: Set(None),
+            tpm_limit: Set(None),
+            allowed_models_json: Set("[]".to_string()),
+            is_active: Set(1),
+            created_at: Set(now_rfc3339()),
+            last_used_at: Set(None),
+            expires_at: Set(None),
+            team_name: Set(None),
+            allowed_mcp_json: Set("[]".to_string()),
+            tags_json: Set("[]".to_string()),
+        }
+        .insert(&db)
+        .await
+        .expect("insert key");
+
+        let (events_tx, mut events_rx) = mpsc::unbounded_channel();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind receiver");
+        let addr = listener.local_addr().expect("receiver address");
+        tokio::spawn(async move {
+            let _ = axum::serve(
+                listener,
+                Router::new()
+                    .route("/hook", post(hook))
+                    .with_state(events_tx),
+            )
+            .await;
+        });
+
+        webhook::ActiveModel {
+            id: Set("wh-budget".to_string()),
+            name: Set("Budget hook".to_string()),
+            url: Set(format!("http://{addr}/hook")),
+            secret: Set(None),
+            events_json: Set(json!([EVENT_BUDGET_EXCEEDED]).to_string()),
+            is_active: Set(1),
+            last_status: Set(None),
+            last_error: Set(None),
+            created_at: Set(now_rfc3339()),
+            updated_at: Set(now_rfc3339()),
+        }
+        .insert(&db)
+        .await
+        .expect("insert webhook");
+
+        let http = reqwest::Client::new();
+        let (webhook_tx, webhook_rx) = WebhookSender::create_channel();
+        tokio::spawn(run_worker(
+            db.clone(),
+            http.clone(),
+            Arc::new(SecretBox::test_key()),
+            webhook_rx,
+        ));
+
+        let (telemetry_tx, telemetry_rx) = TelemetrySender::create_channel();
+        let worker = spawn_telemetry_worker(
+            db.clone(),
+            telemetry_rx,
+            Arc::new(DashMap::new()),
+            Arc::new(Metrics::new()),
+            Arc::new(Observability::from_config(&AppConfig::default())),
+            http,
+            webhook_tx.clone(),
+        );
+
+        telemetry_tx.record(spend_event(0.75));
+        wait_for_spend(&db, "key-budget", 0.75).await;
+
+        telemetry_tx.record(spend_event(0.50));
+        wait_for_spend(&db, "key-budget", 1.25).await;
+
+        let event = tokio::time::timeout(Duration::from_secs(5), events_rx.recv())
+            .await
+            .expect("webhook should arrive")
+            .expect("webhook payload");
+        assert_eq!(event["event"], EVENT_BUDGET_EXCEEDED);
+        assert_eq!(event["virtual_key_id"], "key-budget");
+        assert_eq!(event["virtual_key_name"], "Budget Key");
+        assert_eq!(event["budget_usd"], 1.0);
+        assert!(event["spend_usd"].as_f64().unwrap() >= 1.0);
+
+        telemetry_tx.record(spend_event(0.25));
+        wait_for_spend(&db, "key-budget", 1.50).await;
+
+        assert!(
+            tokio::time::timeout(Duration::from_millis(700), events_rx.recv())
+                .await
+                .is_err(),
+            "spending beyond the budget must not emit another crossing"
+        );
+
+        drop(telemetry_tx);
+        drop(webhook_tx);
+        tokio::time::timeout(Duration::from_secs(5), worker)
+            .await
+            .expect("telemetry worker should stop")
+            .expect("telemetry worker result");
+
+        db.close().await.expect("close database");
+        let _ = std::fs::remove_file(&path);
+        for suffix in ["-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{suffix}", path.display()));
+        }
     }
 }

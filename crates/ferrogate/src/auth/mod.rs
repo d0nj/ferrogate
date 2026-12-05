@@ -162,7 +162,7 @@ impl AuthService {
     }
 
     pub fn check_budget(&self, key: &AuthenticatedKey) -> AppResult<()> {
-        let Some(budget) = key.budget_usd else {
+        let Some(budget) = positive_budget(key.budget_usd) else {
             return Ok(());
         };
 
@@ -241,6 +241,10 @@ fn parse_models(raw: &str) -> Vec<String> {
     serde_json::from_str::<Vec<String>>(raw).unwrap_or_default()
 }
 
+pub(crate) fn positive_budget(budget: Option<f64>) -> Option<f64> {
+    budget.filter(|budget| budget.is_finite() && *budget > 0.0)
+}
+
 pub(crate) fn model_is_allowed(allowed: &[String], requested: &str) -> bool {
     let selector = ModelSelector::parse(requested);
     let bare = selector.base_model.as_str();
@@ -256,4 +260,18 @@ pub(crate) fn model_is_allowed(allowed: &[String], requested: &str) -> bool {
             _ => false,
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::positive_budget;
+
+    #[test]
+    fn non_positive_budgets_mean_no_cap() {
+        assert_eq!(positive_budget(Some(0.0)), None);
+        assert_eq!(positive_budget(Some(-1.0)), None);
+        assert_eq!(positive_budget(Some(f64::NAN)), None);
+        assert_eq!(positive_budget(Some(12.5)), Some(12.5));
+        assert_eq!(positive_budget(None), None);
+    }
 }

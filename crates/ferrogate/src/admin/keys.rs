@@ -172,11 +172,23 @@ pub async fn list(State(state): State<AppState>) -> AppResult<Json<Value>> {
     Ok(Json(json!({ "keys": keys })))
 }
 
-pub async fn create(
-    State(state): State<AppState>,
-    Json(body): Json<CreateKey>,
-) -> AppResult<(StatusCode, Json<Value>)> {
-    let name = body.name.trim();
+pub(crate) struct NewKeySpec {
+    pub name: String,
+    pub budget_usd: Option<f64>,
+    pub rpm_limit: Option<i64>,
+    pub tpm_limit: Option<i64>,
+    pub allowed_models: Vec<String>,
+    pub allowed_mcp: Vec<String>,
+    pub tags: Vec<String>,
+    pub team_name: Option<String>,
+    pub expires_at: Option<String>,
+}
+
+pub(crate) async fn issue_key(
+    state: &AppState,
+    spec: NewKeySpec,
+) -> AppResult<(virtual_key::Model, String)> {
+    let name = spec.name.trim();
     if name.is_empty() {
         return Err(AppError::BadRequest("key name must not be empty".into()));
     }
@@ -185,25 +197,21 @@ pub async fn create(
     let key_hash = sha256_hex(&raw_key);
     let key_prefix = format!("{}...", &raw_key[..DISPLAY_PREFIX_LEN.min(raw_key.len())]);
 
-    let is_playground = body
-        .extras
-        .tags
-        .iter()
-        .any(|tag| tag.trim() == "playground");
-    let budget_usd = match (is_playground, body.budget_usd) {
+    let is_playground = spec.tags.iter().any(|tag| tag.trim() == "playground");
+    let budget_usd = match (is_playground, spec.budget_usd) {
         (true, Some(budget)) => Some(budget.clamp(0.0, PLAYGROUND_BUDGET_USD)),
         (true, None) => Some(PLAYGROUND_BUDGET_USD),
         (false, budget) => budget,
     };
-    let rpm_limit = match (is_playground, body.rpm_limit) {
+    let rpm_limit = match (is_playground, spec.rpm_limit) {
         (true, None) => Some(PLAYGROUND_RPM_LIMIT),
-        _ => body.rpm_limit,
+        _ => spec.rpm_limit,
     };
-    let tpm_limit = match (is_playground, body.tpm_limit) {
+    let tpm_limit = match (is_playground, spec.tpm_limit) {
         (true, None) => Some(PLAYGROUND_TPM_LIMIT),
-        _ => body.tpm_limit,
+        _ => spec.tpm_limit,
     };
-    let expires_at = match normalise_rfc3339(body.extras.expires_at.as_deref())? {
+    let expires_at = match normalise_rfc3339(spec.expires_at.as_deref())? {
         Some(value) => Some(value),
         None if is_playground => Some(playground_expiry()),
         None => None,
@@ -218,10 +226,10 @@ pub async fn create(
         spent_usd: Set(0.0),
         rpm_limit: Set(rpm_limit),
         tpm_limit: Set(tpm_limit),
-        allowed_models_json: Set(encode_string_list(&body.allowed_models)),
-        allowed_mcp_json: Set(encode_string_list(&body.extras.allowed_mcp)),
-        tags_json: Set(encode_string_list(&body.extras.tags)),
-        team_name: Set(team_of(body.extras.team_name.as_deref())),
+        allowed_models_json: Set(encode_string_list(&spec.allowed_models)),
+        allowed_mcp_json: Set(encode_string_list(&spec.allowed_mcp)),
+        tags_json: Set(encode_string_list(&spec.tags)),
+        team_name: Set(team_of(spec.team_name.as_deref())),
         expires_at: Set(expires_at),
         is_active: Set(1),
         created_at: Set(now_rfc3339()),
@@ -231,6 +239,29 @@ pub async fn create(
     .await?;
 
     state.auth.invalidate_key_hash(&row.key_hash).await;
+
+    Ok((row, raw_key))
+}
+
+pub async fn create(
+    State(state): State<AppState>,
+    Json(body): Json<CreateKey>,
+) -> AppResult<(StatusCode, Json<Value>)> {
+    let (row, raw_key) = issue_key(
+        &state,
+        NewKeySpec {
+            name: body.name,
+            budget_usd: body.budget_usd,
+            rpm_limit: body.rpm_limit,
+            tpm_limit: body.tpm_limit,
+            allowed_models: body.allowed_models,
+            allowed_mcp: body.extras.allowed_mcp,
+            tags: body.extras.tags,
+            team_name: body.extras.team_name,
+            expires_at: body.extras.expires_at,
+        },
+    )
+    .await?;
 
     Ok((
         StatusCode::CREATED,

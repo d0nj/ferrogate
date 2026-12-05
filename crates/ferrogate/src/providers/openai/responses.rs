@@ -47,13 +47,74 @@ pub(crate) fn build_request_body(req: &ChatCompletionRequest, upstream_model: &s
     if let Some(top_p) = req.top_p {
         object.insert("top_p".into(), json!(top_p));
     }
-    if let Some(max_tokens) = req.max_tokens {
+    if let Some(max_tokens) = req.max_tokens.or(req.max_completion_tokens) {
         object.insert("max_output_tokens".into(), json!(max_tokens.max(16)));
     }
     if let Some(stream) = req.stream {
         object.insert("stream".into(), json!(stream));
     }
+    if let Some(tools) = &req.tools {
+        object.insert("tools".into(), translate_tools(tools));
+    }
+    if let Some(tool_choice) = &req.tool_choice {
+        object.insert("tool_choice".into(), translate_tool_choice(tool_choice));
+    }
+    if let Some(response_format) = &req.response_format {
+        object.insert("text".into(), translate_text_format(response_format));
+    }
     body
+}
+
+fn translate_tools(tools: &Value) -> Value {
+    let Some(items) = tools.as_array() else {
+        return tools.clone();
+    };
+
+    Value::Array(
+        items
+            .iter()
+            .map(|tool| {
+                let Some(function) = tool
+                    .get("function")
+                    .and_then(Value::as_object)
+                    .filter(|_| tool.get("type").and_then(Value::as_str) == Some("function"))
+                else {
+                    return tool.clone();
+                };
+                let mut translated = function.clone();
+                translated.insert("type".into(), json!("function"));
+                Value::Object(translated)
+            })
+            .collect(),
+    )
+}
+
+fn translate_tool_choice(choice: &Value) -> Value {
+    let Some(function) = choice
+        .get("function")
+        .and_then(Value::as_object)
+        .filter(|_| choice.get("type").and_then(Value::as_str) == Some("function"))
+    else {
+        return choice.clone();
+    };
+
+    let mut translated = function.clone();
+    translated.insert("type".into(), json!("function"));
+    Value::Object(translated)
+}
+
+fn translate_text_format(response_format: &Value) -> Value {
+    let Some(nested) = response_format
+        .get("json_schema")
+        .and_then(Value::as_object)
+        .filter(|_| response_format.get("type").and_then(Value::as_str) == Some("json_schema"))
+    else {
+        return json!({ "format": response_format });
+    };
+
+    let mut format = nested.clone();
+    format.insert("type".into(), json!("json_schema"));
+    json!({ "format": format })
 }
 
 pub(crate) fn parse_response(
@@ -72,6 +133,15 @@ pub(crate) fn parse_response(
         return Err(UpstreamCallError::Protocol(message.to_string()));
     }
 
+    let tool_calls = output_tool_calls(value);
+    let has_tool_calls = tool_calls.is_some();
+    let text = output_text(value);
+    let content = if has_tool_calls && text.is_empty() {
+        Value::Null
+    } else {
+        Value::String(text)
+    };
+
     Ok(ChatCompletionResponse {
         id: string_field(value, "id").unwrap_or_else(|| "resp".to_string()),
         object: "chat.completion".to_string(),
@@ -84,13 +154,38 @@ pub(crate) fn parse_response(
             index: 0,
             message: ChatChoiceMessage {
                 role: "assistant".to_string(),
-                content: Value::String(output_text(value)),
-                tool_calls: None,
+                content,
+                tool_calls,
             },
-            finish_reason: Some(finish_reason(value)),
+            finish_reason: Some(if has_tool_calls {
+                "tool_calls".to_string()
+            } else {
+                finish_reason(value)
+            }),
         }],
         usage: parse_usage(value.get("usage")),
     })
+}
+
+fn output_tool_calls(value: &Value) -> Option<Value> {
+    let calls: Vec<Value> = array_field(value, "output")
+        .iter()
+        .filter(|item| item.get("type").and_then(Value::as_str) == Some("function_call"))
+        .map(|item| {
+            json!({
+                "id": string_field(item, "call_id")
+                    .or_else(|| string_field(item, "id"))
+                    .unwrap_or_default(),
+                "type": "function",
+                "function": {
+                    "name": string_field(item, "name").unwrap_or_default(),
+                    "arguments": string_field(item, "arguments").unwrap_or_default(),
+                }
+            })
+        })
+        .collect();
+
+    (!calls.is_empty()).then_some(Value::Array(calls))
 }
 
 fn output_text(value: &Value) -> String {

@@ -1,4 +1,4 @@
-mod stats;
+pub mod stats;
 
 use axum::{
     extract::{Query, State},
@@ -32,6 +32,6 @@ pub async fn overview(
         "window": window.label(),
         "kpis": stats::compute_kpis(&rows, window),
         "timeseries": stats::build_timeseries(&rows, window),
-        "providers_health": stats::provider_health(&state, &providers),
+        "providers_health": stats::provider_health(&state, &providers, &rows),
     })))
 }
