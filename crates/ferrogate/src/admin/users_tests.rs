@@ -600,7 +600,7 @@ async fn self_service_change_requires_the_current_password() {
     let (status, body) = harness
         .change_password(&actor, "wrong-password", "Brand-New-Secret-9")
         .await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "body={body}");
+    assert_eq!(status, StatusCode::BAD_REQUEST, "body={body}");
 
     let (status, body) = harness
         .change_password(&actor, "seeded-Password-9", "Brand-New-Secret-9")

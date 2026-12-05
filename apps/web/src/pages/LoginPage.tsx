@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { Banner } from '@/components/ui/kit'
 import { Button } from '@/components/ui/kit'
 import { Heading } from '@/components/ui/kit'
 import { TextInput } from '@/components/ui/kit'
@@ -12,6 +13,9 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [wasChanged] = useState(
+    () => new URLSearchParams(window.location.search).get('changed') === '1',
+  )
 
   async function submit() {
     if (!email.trim()) {
@@ -82,6 +86,9 @@ export function LoginPage() {
             </p>
           </div>
           <div className="flex flex-col gap-4">
+            {wasChanged ? (
+              <Banner status="success" title="Password changed. Sign in again." />
+            ) : null}
             <ErrorBanner message={error} />
             <TextInput
               label="Email"

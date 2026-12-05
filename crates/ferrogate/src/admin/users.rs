@@ -420,9 +420,7 @@ pub async fn change_own_password(
 
     let verified = verify_offloaded(body.current_password, existing.password_hash.clone()).await?;
     if !verified {
-        return Err(AppError::Unauthorized(
-            "current password is incorrect".into(),
-        ));
+        return Err(AppError::BadRequest("current password is incorrect".into()));
     }
 
     let password_hash = hash_offloaded(body.new_password).await?;

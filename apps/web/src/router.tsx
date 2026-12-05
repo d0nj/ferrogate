@@ -1,7 +1,9 @@
 import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
 
 import App from '@/App'
+import { ChangePasswordPage } from '@/pages/ChangePasswordPage'
 import { LoginPage } from '@/pages/LoginPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
 import {
   AuditLogRoute,
   GuardrailsRoute,
@@ -19,11 +21,16 @@ import {
   WebhooksRoute,
 } from '@/pages/route-guards'
 
-const rootRoute = createRootRoute({ component: App })
+const rootRoute = createRootRoute({ component: App, notFoundComponent: NotFoundPage })
 
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: OverviewRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: '/login', component: LoginPage }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/change-password',
+    component: ChangePasswordPage,
+  }),
   createRoute({ getParentRoute: () => rootRoute, path: '/keys', component: KeysRoute }),
   createRoute({ getParentRoute: () => rootRoute, path: '/routing', component: RoutingRoute }),
   createRoute({

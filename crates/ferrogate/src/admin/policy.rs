@@ -93,7 +93,7 @@ pub(super) fn is_mutating(method: &Method) -> bool {
 }
 
 pub(super) fn is_session_route(path: &str) -> bool {
-    path == LOGIN_PATH || path == "/admin/api/session/"
+    path == LOGIN_PATH || path == "/admin/api/session" || path == "/admin/api/session/"
 }
 
 pub(super) fn audit_action(method: &Method, path: &str) -> String {

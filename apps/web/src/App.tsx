@@ -162,6 +162,18 @@ const NAV_GROUPS: NavGroup[] = [
 
 const NAV: NavEntry[] = [HOME_ENTRY, ...NAV_GROUPS.flatMap((group) => group.entries)]
 
+const AUTH_PATHS = new Set(['/login', '/change-password'])
+const KNOWN_PATHS = new Set([...NAV.map((entry) => entry.to), ...AUTH_PATHS])
+
+function isKnownPath(pathname: string): boolean {
+  return KNOWN_PATHS.has(pathname) || pathname.startsWith('/routing/')
+}
+
+function redirectToLogin() {
+  const redirect = `${window.location.pathname}${window.location.search}`
+  window.location.assign(`/login?redirect=${encodeURIComponent(redirect)}`)
+}
+
 function themeIcon(mode: ThemeMode) {
   if (mode === 'light') return SunIcon
   if (mode === 'system') return ComputerDesktopIcon
@@ -227,7 +239,7 @@ function NavLink({
 
 export default function App() {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const isLogin = pathname === '/login'
+  const isProtected = isKnownPath(pathname) && !AUTH_PATHS.has(pathname)
   const [session, setSession] = useState<SessionState>(() => ({
     status: 'loading',
     user: null,
@@ -242,24 +254,28 @@ export default function App() {
   const [mobileOpen, setMobileOpen] = useState(false)
 
   useEffect(() => {
-    if (isLogin) return
+    if (!isProtected) return
     let isCurrent = true
     fetchSession()
       .then((user) => {
         if (!isCurrent) return
         if (!user) {
-          window.location.assign('/login')
+          redirectToLogin()
+          return
+        }
+        if (user.must_change_password) {
+          window.location.assign('/change-password')
           return
         }
         setSession({ status: 'ready', user })
       })
       .catch(() => {
-        if (isCurrent) setSession({ status: 'ready', user: null })
+        if (isCurrent) redirectToLogin()
       })
     return () => {
       isCurrent = false
     }
-  }, [isLogin])
+  }, [isProtected])
 
   const { mode, setMode: setThemeMode } = useThemeMode()
 
@@ -292,7 +308,7 @@ export default function App() {
     })
   }
 
-  if (isLogin) {
+  if (!isProtected) {
     return (
       <>
         <Outlet />

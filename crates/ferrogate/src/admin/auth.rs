@@ -169,6 +169,7 @@ pub async fn session(CurrentPrincipal(principal): CurrentPrincipal) -> Json<Valu
         "id": principal.user_id,
         "email": principal.email,
         "role": principal.role.as_str(),
+        "must_change_password": principal.must_change_password,
     }))
 }
 

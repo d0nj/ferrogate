@@ -933,6 +933,7 @@ async fn session_endpoint_returns_the_principal() {
     assert_eq!(body["id"], "owner");
     assert_eq!(body["email"], "owner@example.com");
     assert_eq!(body["role"], "owner");
+    assert_eq!(body["must_change_password"], false);
 }
 
 #[tokio::test]
@@ -973,6 +974,14 @@ async fn must_change_password_blocks_admin_but_allows_rotation_and_logout() {
     assert_eq!(guarded.status, StatusCode::FORBIDDEN);
     assert!(!guarded.principal_seen);
 
+    let (status, _, body) = call(&state, Method::GET, "/admin/api/session", &headers, None).await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    assert_eq!(body["must_change_password"], true);
+
+    let guarded = guard(&state, Method::GET, "/admin/api/session/", &headers).await;
+    assert_eq!(guarded.status, StatusCode::OK);
+    assert!(guarded.principal_seen);
+
     let guarded = guard(
         &state,
         Method::POST,
@@ -986,4 +995,17 @@ async fn must_change_password_blocks_admin_but_allows_rotation_and_logout() {
     let guarded = guard(&state, Method::DELETE, "/admin/api/session", &headers).await;
     assert_eq!(guarded.status, StatusCode::OK);
     assert!(guarded.principal_seen);
+
+    crate::entities::user::Entity::update_many()
+        .col_expr(
+            crate::entities::user::Column::MustChangePassword,
+            Expr::value(0),
+        )
+        .filter(crate::entities::user::Column::Id.eq("owner"))
+        .exec(&state.db)
+        .await
+        .expect("clear flag");
+    let (status, _, body) = call(&state, Method::GET, "/admin/api/session", &headers, None).await;
+    assert_eq!(status, StatusCode::OK, "body={body}");
+    assert_eq!(body["must_change_password"], false);
 }
