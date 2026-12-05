@@ -27,9 +27,11 @@ function embeddingOptions(
   const rest = new Map<string, string>();
 
   for (const provider of providers) {
+    if (!provider.is_active) continue;
     for (const model of provider.models) {
       const target = /embed/i.test(model) ? preferred : rest;
-      if (!target.has(model)) target.set(model, provider.name);
+      const value = `${provider.name}/${model}`;
+      if (!target.has(value)) target.set(value, provider.name);
     }
   }
 
@@ -40,7 +42,7 @@ function embeddingOptions(
 
   return [...seen].map(([value, provider]) => ({
     value,
-    label: value,
+    label: provider === 'current' ? value : value.slice(provider.length + 1),
     description: provider === 'current' ? 'Currently selected' : provider,
   }));
 }
